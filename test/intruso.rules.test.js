@@ -184,5 +184,105 @@ const imps = (ps) => ps.filter((p) => p.v.role === 'impostor');
     assert.strictEqual((await late.act({ type: 'vote', target: ps[0].pid })).s, 400);
   });
 
+  // ---------- novidades de dezembro/2026 ----------
+  const { rooms: SALAS } = require('../intruso/servidor');
+  const sala = (ps) => SALAS.get(ps[0].code);
+
+  await test('pergunta diferente: intruso recebe outra pergunta, uma resposta por pessoa, pego não chuta', async () => {
+    const ps = await room(4); await ps[0].act({ type: 'settings', key: 'mode', value: 2 });
+    await ps[0].act({ type: 'start' }); await sleep(120);
+    assert.ok(ps.every((p) => p.v.role === 'crew' && p.v.pergunta && p.v.word && !p.v.similar));
+    assert.strictEqual(ps[0].v.totalTurns, 4, 'uma resposta cada');
+    const r = sala(ps), imp = ps.find((p) => p.pid === r.impostorIds[0]);
+    assert.notStrictEqual(imp.v.word, ps.find((p) => p !== imp).v.word);
+    for (let i = 0; i < 4; i++) { const cur = byId(ps, ps[0].v.order[ps[0].v.turn]); assert.strictEqual((await cur.act({ type: 'clue', text: 'Uns quinhentos reais, talvez' })).s, 200); await sleep(15); }
+    assert.strictEqual(ps[0].v.phase, 'vote');
+    for (const p of ps) await p.act({ type: 'vote', target: p === imp ? ps.find((x) => x !== imp).pid : imp.pid });
+    await sleep(30); assert.strictEqual(ps[0].v.phase, 'result'); assert.strictEqual(ps[0].v.result.reason, 'caught');
+  });
+
+  await test('Sem-Palavra: com palavra parecida e 5+, um intruso sem palavra e outro disfarçado', async () => {
+    const ps = await room(5); await ps[0].act({ type: 'settings', key: 'mode', value: 1 }); await ps[0].act({ type: 'settings', key: 'branco', value: 1 });
+    await ps[0].act({ type: 'start' }); await sleep(60);
+    const sem = ps.filter((p) => p.v.branco);
+    assert.strictEqual(sem.length, 1); assert.strictEqual(sem[0].v.role, 'impostor'); assert.strictEqual(sem[0].v.word, null);
+    assert.strictEqual(ps.filter((p) => p.v.role === 'crew').length, 4, 'o da palavra parecida se vê como turma');
+    assert.ok(ps[0].v.hasBranco); assert.strictEqual(sala(ps).impostorIds.length, 2);
+  });
+
+  await test('eliminação: inocente sai, rodada continua; pegar o intruso leva ao palpite', async () => {
+    const ps = await room(5); await ps[0].act({ type: 'settings', key: 'elim', value: 1 }); await toVote(ps);
+    const imp = imps(ps)[0], [a, b] = ps.filter((p) => p !== imp);
+    for (const p of ps) await p.act({ type: 'vote', target: p === a ? b.pid : a.pid });
+    await sleep(30);
+    assert.strictEqual(ps[0].v.phase, 'clues'); assert.deepStrictEqual(ps[0].v.out, [a.pid]);
+    assert.strictEqual(ps[0].v.lastOut.imp, false); assert.strictEqual(ps[0].v.order.length, 4); assert.strictEqual(ps[0].v.totalTurns, 4);
+    for (let i = 0; i < 4; i++) { const cur = byId(ps, ps[0].v.order[ps[0].v.turn]); await cur.act({ type: 'clue', text: 'outra' + i }); await sleep(15); }
+    assert.strictEqual(ps[0].v.phase, 'vote');
+    assert.strictEqual((await a.act({ type: 'vote', target: imp.pid })).s, 400, 'eliminado não vota');
+    assert.strictEqual((await b.act({ type: 'vote', target: a.pid })).s, 400, 'não vota em eliminado');
+    for (const p of ps.filter((x) => x !== a)) await p.act({ type: 'vote', target: p === imp ? b.pid : imp.pid });
+    await sleep(30); assert.strictEqual(ps[0].v.phase, 'guess');
+  });
+
+  await test('eliminação: intrusos vencem quando sobram tantos quanto a turma', async () => {
+    const ps = await room(3); await ps[0].act({ type: 'settings', key: 'elim', value: 1 }); await toVote(ps);
+    const imp = imps(ps)[0], [a, b] = ps.filter((p) => p !== imp);
+    await imp.act({ type: 'vote', target: a.pid }); await b.act({ type: 'vote', target: a.pid }); await a.act({ type: 'vote', target: imp.pid });
+    await sleep(30); assert.strictEqual(ps[0].v.phase, 'result'); assert.strictEqual(ps[0].v.result.reason, 'escaped');
+  });
+
+  await test('pode não ter intruso: dá para votar "ninguém"; sem intruso, quem votou ninguém leva +2', async () => {
+    const ps = await room(4); await ps[0].act({ type: 'settings', key: 'nenhum', value: 1 }); await toVote(ps);
+    assert.ok(ps[0].v.maybeNone); assert.strictEqual(ps[0].v.impostorCount >= 1, true, 'não entrega que é zero');
+    const r = sala(ps); r.impostorIds = []; r.accompliceId = null; r.brancoId = null;
+    await ps[0].act({ type: 'vote', target: 'ninguem' }); await ps[1].act({ type: 'vote', target: 'ninguem' });
+    await ps[2].act({ type: 'vote', target: 'ninguem' }); await ps[3].act({ type: 'vote', target: ps[0].pid });
+    await sleep(30);
+    assert.strictEqual(ps[0].v.result.reason, 'none'); assert.strictEqual(ps[0].v.impostorIds.length, 0);
+    const sc = (p) => ps[0].v.players.find((x) => x.id === p.pid).score;
+    assert.deepStrictEqual(ps.map(sc), [2, 2, 2, 0]);
+  });
+
+  await test('"ninguém" não vale sem o ajuste', async () => {
+    const ps = await room(3); await toVote(ps);
+    assert.strictEqual((await ps[0].act({ type: 'vote', target: 'ninguem' })).s, 400);
+  });
+
+  await test('palavras possíveis: 12 opções para todos, com a certa no meio', async () => {
+    const ps = await room(4); await ps[0].act({ type: 'settings', key: 'lista', value: 1 }); await ps[0].act({ type: 'start' }); await sleep(60);
+    const crew = ps.find((p) => p.v.role === 'crew'), imp = imps(ps)[0];
+    assert.strictEqual(crew.v.possible.length, 12); assert.ok(crew.v.possible.includes(crew.v.word));
+    assert.deepStrictEqual(imp.v.possible, crew.v.possible);
+  });
+
+  await test('inglês e espanhol: categorias e palavras do idioma', async () => {
+    const ps = await room(3); await ps[0].act({ type: 'settings', key: 'lang', value: 'en' }); await sleep(20);
+    assert.ok(ps[0].v.categories.includes('Animals')); assert.ok(!ps[0].v.categories.includes('Comidas'));
+    await ps[0].act({ type: 'category', value: 'Animals' }); await ps[0].act({ type: 'start' }); await sleep(60);
+    const crew = ps.find((p) => p.v.role === 'crew');
+    assert.ok(require('../public/intruso/words-en').Animals.includes(crew.v.word));
+    const es = await room(3); await es[0].act({ type: 'settings', key: 'lang', value: 'es' }); await es[0].act({ type: 'settings', key: 'mode', value: 2 });
+    await es[0].act({ type: 'start' }); await sleep(60); assert.ok(es.some((p) => /¿/.test(p.v.word)));
+  });
+
+  await test('bots conversam na votação e se defendem quando citados', async () => {
+    const c = await post('/intruso/api/create', { name: 'Gente' }); const h = new P('Gente', c.code, c.pid); await h.connect();
+    for (let i = 0; i < 3; i++) await h.act({ type: 'addBot' });
+    await h.act({ type: 'settings', key: 'clueSecs', value: 10 });
+    await h.act({ type: 'start' });
+    for (let t = 0; t < 400 && h.v.phase !== 'vote'; t++) {
+      if (h.v.phase === 'intro') await h.act({ type: 'skip' });
+      if (h.v.phase === 'clues' && h.v.order[h.v.turn % h.v.order.length] === h.pid) await h.act({ type: 'clue', text: 'algo' });
+      await sleep(20);
+    }
+    assert.strictEqual(h.v.phase, 'vote');
+    const bot = h.v.players.find((p) => p.bot);
+    await h.act({ type: 'chat', text: `Acho que é ${bot.name.split(' ')[0]}!` });
+    for (let t = 0; t < 150 && !h.v.chat.some((m) => m.pid === bot.id); t++) await sleep(20);
+    assert.ok(h.v.chat.some((m) => m.pid !== h.pid), 'algum bot falou');
+    assert.ok(h.v.chat.some((m) => m.pid === bot.id), 'o bot citado respondeu');
+  });
+
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

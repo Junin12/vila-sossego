@@ -6,15 +6,28 @@ const crypto = require('crypto');
 const { GameError } = require('../salas');
 const WORDS = require('../public/intruso/words');
 const PAIRS = require('../public/intruso/pairs');
+// Outros idiomas: o mesmo formato, categorias próprias (sem as muito brasileiras)
+const WORDS_LANG = { pt: WORDS, en: require('../public/intruso/words-en'), es: require('../public/intruso/words-es') };
+const PAIRS_LANG = { pt: PAIRS, en: require('../public/intruso/pairs-en'), es: require('../public/intruso/pairs-es') };
 const PRENDAS = require('../public/comum/prendas');
+const PERGUNTAS = require('../public/intruso/perguntas');
 const CLUE_LAPS = 2;       // quantas dicas cada jogador dá por rodada
 const SEC = Number(process.env.SEC_MS) || 1000;           // 1 "segundo" do jogo em ms (testes usam valor menor)
 const GUESS_SECS = 20;
 const TWO_IMPOSTORS_FROM = 7;
 const OPTIONS = { total: [5, 10, 20], clueSecs: [0, 10, 15, 20, 30, 45, 60], voteSecs: [0, 30, 45, 60, 90, 120],   // 0 = sem limite
-  mode: [0, 1], accomplice: [0, 1],   // mode 1 = palavra parecida; accomplice 1 = cúmplice ligado
-  familia: [0, 1], draw: [0, 1], teams: [0, 1] };   // Modo Família; dica desenhada; dois times
-const LOBBY_ONLY = ['total', 'mode', 'accomplice', 'familia', 'draw', 'teams'];
+  mode: [0, 1, 2], accomplice: [0, 1],   // mode 1 = palavra parecida, 2 = pergunta diferente; accomplice 1 = cúmplice ligado
+  familia: [0, 1], draw: [0, 1], teams: [0, 1],   // Modo Família; dica desenhada; dois times
+  branco: [0, 1],   // Sem-Palavra: com palavra parecida, mais um intruso que não recebe palavra nenhuma (a partir de BRANCO_FROM)
+  elim: [0, 1],     // eliminação: o mais votado sai e a rodada continua até pegarem os intrusos (ou eles dominarem)
+  nenhum: [0, 1],   // às vezes ninguém é o intruso (1 em 5 rodadas); dá para votar "ninguém"
+  lista: [0, 1],    // mostra a todos uma lista de palavras possíveis (a certa está no meio)
+  lang: ['pt', 'en', 'es'] };   // idioma das palavras e perguntas
+const LOBBY_ONLY = ['total', 'mode', 'accomplice', 'familia', 'draw', 'teams', 'branco', 'elim', 'nenhum', 'lista', 'lang'];
+const BRANCO_FROM = 5;
+const NINGUEM = 'ninguem';      // voto em "ninguém é o intruso"
+const MAX_VOLTAS = 4;           // eliminação: no máximo 4 votações por rodada
+const POSSIVEIS = 12;           // tamanho da lista de palavras possíveis
 // Modo Família: categorias que ficam de fora (bebidas e memes de internet)
 const FORA_FAMILIA = new Set(['Bebidas', 'Internet e memes']);
 const TEAMS_FROM = 4;
@@ -87,7 +100,8 @@ function makePlayer(name, avatar) {
 function makeRoom(host) {
   return {
     code: newCode(), hostId: host.id, players: [host], phase: 'lobby', category: 'Todas',
-    settings: { total: 5, clueSecs: 30, voteSecs: 60, mode: 0, accomplice: 0, familia: 0, draw: 0, teams: 0 }, matchRound: 0, customWords: [],
+    settings: { total: 5, clueSecs: 30, voteSecs: 60, mode: 0, accomplice: 0, familia: 0, draw: 0, teams: 0, branco: 0, elim: 0, nenhum: 0, lista: 0, lang: 'pt' },
+    matchRound: 0, customWords: [], kind: 'palavra', brancoId: null, out: [], lastOut: null, voltas: 0, laps: CLUE_LAPS, lapBase: 0, possible: null, botFalou: {},
     tvs: new Set(), festa: null, prenda: null, next: null, botTimers: [], botKey: '', premium: 0, presenteDe: null,
     usedWords: new Set(), wordCategory: null, word: null, altWord: null, impostorIds: [], accompliceId: null, roster: [], order: [], turn: 0,
     clues: [], votes: {}, guesses: {}, chat: [], reactions: [], reactSeq: 0, result: null, awards: null,
@@ -99,7 +113,11 @@ const findPlayer = (room, pid) => room.players.find((p) => p.id === pid);
 const connected = (room) => room.players.filter((p) => p.res);   // humanos conectados
 const ativo = (p) => !!p && (p.bot || !!p.res);                   // joga agora (bot sempre)
 const rosterOnline = (room) => room.roster.filter((id) => ativo(findPlayer(room, id)));
-const categorias = (room) => Object.keys(WORDS).filter((c) => (!room.settings.familia || !FORA_FAMILIA.has(c)) && (room.premium > Date.now() || !PREMIUM_CATS.has(c)));
+const banco = (room) => WORDS_LANG[room.settings.lang] || WORDS;
+const pares = (room) => PAIRS_LANG[room.settings.lang] || PAIRS;
+const categorias = (room) => Object.keys(banco(room)).filter((c) => (!room.settings.familia || !FORA_FAMILIA.has(c)) && (room.premium > Date.now() || !PREMIUM_CATS.has(c)));
+const vivos = (room) => room.roster.filter((id) => !room.out.includes(id));
+const pergunta = (room) => room.kind === 'pergunta';
 
 // O que cada jogador pode ver. Impostores nunca recebem a palavra antes do resultado (nem quem está só assistindo).
 function view(room, pid) {
@@ -110,12 +128,12 @@ function view(room, pid) {
   const isAcc = playing && room.accompliceId === pid;
   const spectator = playing && (!me || me.waiting);   // sem `me` = telão
   // palavra parecida: até ser descoberto, o intruso se vê como tripulante (só que com a outra palavra)
-  const disguised = isImp && !!room.altWord && room.phase !== 'guess' && !reveal;
+  const disguised = isImp && !!room.altWord && pid !== room.brancoId && room.phase !== 'guess' && !reveal;
   const v = {
     code: room.code, you: pid, hostId: room.hostId, phase: room.phase,
     categories: ['Todas', ...categorias(room), CUSTOM], category: room.category, tv: room.tvs.size > 0, teamsFrom: TEAMS_FROM,
     festa: festa && room.festa ? festa.resumo(festa.get(room.festa)) : null, prenda: room.prenda, next: room.next,
-    premium: room.premium > Date.now() ? room.premium : 0, presenteDe: room.premium > Date.now() ? room.presenteDe : null, premiumCats: [...PREMIUM_CATS],
+    premium: room.premium > Date.now() ? room.premium : 0, presenteDe: room.premium > Date.now() ? room.presenteDe : null, premiumCats: [...PREMIUM_CATS].filter((c) => banco(room)[c]),
     minPlayers: MIN_PLAYERS, laps: CLUE_LAPS, settings: room.settings, options: OPTIONS, emojis: EMOJIS,
     matchRound: room.matchRound, twoFrom: TWO_IMPOSTORS_FROM, accompliceFrom: ACCOMPLICE_FROM,
     customCount: room.customWords.length, customMin: CUSTOM_MIN,
@@ -129,8 +147,17 @@ function view(room, pid) {
   if (room.phase === 'final') { v.awards = room.awards; return v; }
   if (!playing) return v;
   v.role = spectator ? 'spectator' : disguised ? 'crew' : isImp ? 'impostor' : isAcc ? 'accomplice' : 'crew';
-  v.impostorCount = room.impostorIds.length;
-  v.similar = !!room.altWord;
+  // "pode não ter intruso": ninguém sabe se a rodada tem 0 ou 1 (o número só aparece no resultado)
+  v.maybeNone = !!room.settings.nenhum && !room.settings.elim;
+  v.impostorCount = v.maybeNone && !reveal ? Math.max(1, room.impostorIds.length) : room.impostorIds.length;
+  v.similar = !!room.altWord && !pergunta(room);
+  v.pergunta = pergunta(room);
+  v.branco = isImp && pid === room.brancoId && !reveal;   // Sem-Palavra (só ele sabe)
+  v.hasBranco = !!room.brancoId;
+  v.out = room.out;
+  v.lastOut = room.lastOut;
+  v.voltas = room.voltas;
+  v.possible = room.possible;
   v.hasAccomplice = !!room.accompliceId;
   v.wordCategory = room.wordCategory;
   v.word = reveal ? room.word : disguised ? room.altWord : (isImp || spectator) ? null : room.word;
@@ -138,14 +165,15 @@ function view(room, pid) {
   if (isAcc && !reveal) v.knownImpostors = room.impostorIds;
   v.order = room.order;
   v.turn = room.turn;
-  v.totalTurns = room.order.length * CLUE_LAPS;
+  v.laps = room.laps;
+  v.totalTurns = room.order.length * room.laps;
   v.clues = room.clues;
   v.chat = room.chat;
   v.reactions = room.reactions;
   v.voted = Object.keys(room.votes);        // quem já votou (sem revelar em quem)
   v.myVote = room.votes[pid] || null;
   if (room.phase === 'guess') { v.accusedIds = room.impostorIds; v.guessed = Object.keys(room.guesses); }
-  if (reveal) { v.impostorIds = room.impostorIds; v.accompliceId = room.accompliceId; v.altWord = room.altWord; v.result = room.result; }
+  if (reveal) { v.impostorIds = room.impostorIds; v.accompliceId = room.accompliceId; v.altWord = room.altWord; v.brancoId = room.brancoId; v.result = room.result; }
   return v;
 }
 
@@ -177,7 +205,13 @@ function pickFresh(room, key, list) {
 
 // No modo palavra parecida volta também a palavra do intruso (alt).
 function pickWord(room) {
+  if (room.settings.mode === 2) {   // pergunta diferente: a turma responde `a`, o intruso responde `b`
+    const lista = PERGUNTAS[room.settings.lang] || PERGUNTAS.pt;
+    const i = Number(pickFresh(room, 'pergunta:' + room.settings.lang, lista.map((_, n) => String(n))));
+    return { cat: null, word: lista[i].a, alt: lista[i].b, respostas: lista[i].r };
+  }
   const similar = room.settings.mode === 1;
+  const WORDS = banco(room), PAIRS = pares(room);
   if (room.category === CUSTOM) {
     const list = room.customWords;
     const word = pickFresh(room, CUSTOM, list);
@@ -194,16 +228,31 @@ function startRound(room) {
   room.players = room.players.filter((p) => ativo(p) || !p.waiting);
   for (const p of room.players) p.waiting = false;
   room.roster = room.players.map((p) => p.id);
-  const { cat, word, alt } = pickWord(room);
+  const s = room.settings;
+  room.kind = s.mode === 2 ? 'pergunta' : 'palavra';
+  const { cat, word, alt, respostas } = pickWord(room);
   room.wordCategory = cat;
   room.word = word;
   room.altWord = alt;
-  const k = room.roster.length >= TWO_IMPOSTORS_FROM ? 2 : 1;
+  room.respostas = respostas || null;
+  let k = room.roster.length >= TWO_IMPOSTORS_FROM ? 2 : 1;
+  const branco = !!s.branco && s.mode === 1 && room.roster.length >= BRANCO_FROM;
+  if (branco) k = 2;   // um com a palavra parecida + o Sem-Palavra
+  const nenhum = !!s.nenhum && !s.elim && crypto.randomInt(5) === 0;
+  if (nenhum) k = 0;
   const drawn = shuffle(room.roster);
   room.impostorIds = drawn.slice(0, k);
-  room.accompliceId = room.settings.accomplice && room.roster.length >= ACCOMPLICE_FROM ? drawn[k] : null;
+  room.brancoId = branco && !nenhum ? room.impostorIds[1] : null;
+  room.accompliceId = k && s.accomplice && room.roster.length >= ACCOMPLICE_FROM ? drawn[k] : null;
   room.order = shuffle(room.roster);
   room.turn = 0;
+  room.out = [];
+  room.lastOut = null;
+  room.voltas = 0;
+  room.lapBase = 0;
+  room.laps = pergunta(room) ? 1 : CLUE_LAPS;   // na pergunta cada um responde uma vez
+  room.botFalou = {};
+  room.possible = s.lista && !pergunta(room) ? possiveis(room) : null;
   room.clues = [];
   room.votes = {};
   room.guesses = {};
@@ -214,7 +263,25 @@ function startRound(room) {
   room.phase = 'intro';          // todos veem o placar antes das dicas
 }
 
+// Lista de palavras possíveis: a certa (e a do intruso, no modo parecida) no meio de outras da categoria.
+function possiveis(room) {
+  const lista = listaDaRodada(room).filter((w) => norm(w) !== norm(room.word) && norm(w) !== norm(room.altWord || ''));
+  return shuffle([room.word, ...(room.altWord ? [room.altWord] : []), ...shuffle(lista).slice(0, POSSIVEIS - (room.altWord ? 2 : 1))]);
+}
+
 function finish(room, reason, guess) {
+  if (!room.impostorIds.length) {   // rodada sem intruso: quem votou "ninguém" acertou
+    const delta = {};
+    for (const id of room.roster) {
+      delta[id] = room.votes[id] === NINGUEM ? 2 : 0;
+      const p = findPlayer(room, id);
+      if (p) { p.score += delta[id]; if (delta[id]) p.stats.rightVotes++; else if (room.votes[id]) p.stats.wrongVotes++; }
+    }
+    for (const t of Object.values(room.votes)) { const tp = findPlayer(room, t); if (tp) tp.stats.votesGot++; }
+    room.result = { impostorWins: false, reason, guesses: {}, votes: { ...room.votes }, delta, accompliceId: null, out: room.out, last: room.matchRound >= room.settings.total };
+    room.phase = 'result';
+    return;
+  }
   const impostorWins = reason !== 'caught';
   const delta = {};
   for (const id of room.roster) {
@@ -232,7 +299,7 @@ function finish(room, reason, guess) {
     if (vp && room.impostorIds.includes(target)) vp.stats.rightVotes++;
     else if (vp && !room.impostorIds.includes(voter)) vp.stats.wrongVotes++;
   }
-  room.result = { impostorWins, reason, guesses: { ...room.guesses }, votes: { ...room.votes }, delta, accompliceId: room.accompliceId, last: room.matchRound >= room.settings.total };
+  room.result = { impostorWins, reason, guesses: { ...room.guesses }, votes: { ...room.votes }, delta, accompliceId: room.accompliceId, out: room.out, last: room.matchRound >= room.settings.total };
   room.phase = 'result';
 }
 
@@ -241,11 +308,38 @@ function tally(room) {
   const counts = {};
   for (const target of Object.values(room.votes)) counts[target] = (counts[target] || 0) + 1;
   const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const unico = ranked.length > 0 && (ranked.length === 1 || ranked[1][1] < ranked[0][1]);   // um mais votado, sem empate
+  if (!k) { finish(room, unico && ranked[0][0] === NINGUEM ? 'none' : 'paranoia'); return; }
+  if (room.settings.elim) { eliminar(room, unico ? ranked[0][0] : null); return; }
   // Só vale se os k mais votados forem inequívocos (sem empate na fronteira) e forem exatamente os impostores.
   const clear = ranked.length >= k && ranked[k - 1][1] > 0 && (ranked.length === k || ranked[k][1] < ranked[k - 1][1]);
   const top = ranked.slice(0, k).map((r) => r[0]);
-  if (clear && top.every((id) => room.impostorIds.includes(id))) room.phase = 'guess';
+  if (clear && top.every((id) => room.impostorIds.includes(id))) pegos(room);
   else finish(room, 'escaped');
+}
+
+// Intrusos descobertos: na palavra eles ainda chutam a palavra; na pergunta não há o que chutar.
+function pegos(room) {
+  if (pergunta(room)) finish(room, 'caught');
+  else room.phase = 'guess';
+}
+
+// Eliminação: o mais votado sai (sem empate). Pegou todos os intrusos → palpite; sobrou intruso demais → eles vencem;
+// senão, mais uma volta de dicas só com quem ficou.
+function eliminar(room, alvo) {
+  room.voltas++;
+  if (alvo && alvo !== NINGUEM) { room.out.push(alvo); room.lastOut = { id: alvo, imp: room.impostorIds.includes(alvo), branco: alvo === room.brancoId, n: room.voltas }; }
+  else room.lastOut = { id: null, n: room.voltas };
+  const imps = room.impostorIds.filter((id) => !room.out.includes(id));
+  const turma = vivos(room).filter((id) => !room.impostorIds.includes(id));
+  if (!imps.length) { pegos(room); return; }
+  if (turma.length <= imps.length || room.voltas >= MAX_VOLTAS) { finish(room, 'escaped'); return; }
+  room.lapBase = Math.max(0, ...room.clues.map((c) => c.round || 0));
+  room.order = shuffle(vivos(room));
+  room.turn = 0;
+  room.laps = 1;
+  room.votes = {};
+  room.phase = 'clues';
 }
 
 function buildAwards(room) {
@@ -269,16 +363,16 @@ function buildAwards(room) {
 
 // Avança fases automaticamente (pula jogadores offline, fecha votação, etc.).
 function advance(room) {
-  const total = room.order.length * CLUE_LAPS;
+  const total = room.order.length * room.laps;
   if (room.phase === 'clues') {
     while (room.turn < total && !ativo(findPlayer(room, room.order[room.turn % room.order.length]))) {
-      room.clues.push({ pid: room.order[room.turn % room.order.length], text: '—', round: Math.floor(room.turn / room.order.length) + 1 });
+      room.clues.push({ pid: room.order[room.turn % room.order.length], text: '—', round: volta(room) });
       room.turn++;
     }
     if (room.turn >= total) room.phase = 'vote';
   }
   if (room.phase === 'vote') {
-    const online = rosterOnline(room);
+    const online = rosterOnline(room).filter((id) => !room.out.includes(id));
     if (!online.length || online.every((id) => room.votes[id])) tally(room);
   }
   if (room.phase === 'guess') {
@@ -289,7 +383,7 @@ function advance(room) {
 
 // Marca o prazo da fase atual. Só recalcula quando a fase/vez muda.
 function arm(room) {
-  const key = `${room.matchRound}|${room.phase}|${room.turn}`;
+  const key = `${room.matchRound}|${room.voltas}|${room.phase}|${room.turn}`;
   if (key === room.armKey) return;
   room.armKey = key;
   clearTimeout(room.timer);
@@ -314,11 +408,13 @@ function arm(room) {
 function timeout(room) {
   if (room.phase === 'intro') room.phase = 'clues';
   else if (room.phase === 'clues') {
-    room.clues.push({ pid: room.order[room.turn % room.order.length], text: '⏰', round: Math.floor(room.turn / room.order.length) + 1 });
+    room.clues.push({ pid: room.order[room.turn % room.order.length], text: '⏰', round: volta(room) });
     room.turn++;
   } else if (room.phase === 'vote') tally(room);
   else if (room.phase === 'guess') finish(room, 'caught');
 }
+
+const volta = (room) => room.lapBase + Math.floor(room.turn / room.order.length) + 1;
 
 function settle(room) {
   advance(room);
@@ -330,20 +426,120 @@ function settle(room) {
 // Jogam pelo banco de palavras: a dica é outra palavra da mesma categoria (assim até o intruso disfarça),
 // o voto desconfia de quem não deu dica e o palpite é um chute da categoria.
 const botMs = (a, b) => (a + crypto.randomInt(b)) * SEC / 1000;
-function listaDaRodada(room) { return room.wordCategory === CUSTOM ? room.customWords : WORDS[room.wordCategory] || []; }
+function listaDaRodada(room) { return room.wordCategory === CUSTOM ? room.customWords : banco(room)[room.wordCategory] || []; }
 function botClue(room, p) {
+  if (pergunta(room)) {   // resposta de exemplo que ainda ninguém deu
+    const livres = (room.respostas || ['Sei lá']).filter((r) => !room.clues.some((c) => c.text === r));
+    return clean(pick(livres.length ? livres : room.respostas || ['Hmm']), 40);
+  }
+  if (room.brancoId === p.id && room.clues.length && crypto.randomInt(2)) {   // Sem-Palavra imita a dica de alguém
+    const dada = room.clues.filter((c) => c.text && c.text.length > 1 && c.text !== '⏰' && c.text !== '—' && !c.draw);
+    if (dada.length) return clean(pick(dada).text, 24);
+  }
   const own = room.impostorIds.includes(p.id) ? room.altWord : room.word;
   const lista = listaDaRodada(room).filter((w) => norm(w) !== norm(own || '') && norm(w) !== norm(room.word) && !room.clues.some((c) => c.text === w));
   return clean(lista.length ? pick(lista) : 'hmm', 24);
 }
 function botVote(room, p) {
-  const others = room.roster.filter((id) => id !== p.id);
-  if (room.impostorIds.includes(p.id) || room.accompliceId === p.id) return pick(others.filter((id) => !room.impostorIds.includes(id)) || others) || pick(others);
-  const sumido = others.filter((id) => room.clues.some((c) => c.pid === id && (c.text === '—' || c.text === '⏰')));
-  return sumido.length && crypto.randomInt(2) ? pick(sumido) : pick(others);
+  if (p.alvo && p.alvoKey === `${room.matchRound}|${room.voltas}`) return p.alvo;   // vota em quem acusou no chat
+  const others = vivos(room).filter((id) => id !== p.id);
+  const podeNinguem = room.settings.nenhum && !room.settings.elim;
+  let alvo;
+  if (room.impostorIds.includes(p.id) || room.accompliceId === p.id) {
+    const inocentes = others.filter((id) => !room.impostorIds.includes(id));
+    alvo = pick(inocentes.length ? inocentes : others);
+  } else if (podeNinguem && crypto.randomInt(room.impostorIds.length ? 6 : 3) === 0) alvo = NINGUEM;
+  else {
+    const sumido = others.filter((id) => room.clues.some((c) => c.pid === id && (c.text === '—' || c.text === '⏰')));
+    // quem já foi acusado no chat chama mais atenção
+    const falados = others.filter((id) => { const n = findPlayer(room, id); return n && room.chat.some((m) => m.pid !== p.id && norm(m.text).includes(norm(n.name).split(' ')[0])); });
+    alvo = sumido.length && crypto.randomInt(2) ? pick(sumido) : falados.length && crypto.randomInt(2) ? pick(falados) : pick(others);
+  }
+  p.alvo = alvo; p.alvoKey = `${room.matchRound}|${room.voltas}`;
+  return alvo;
+}
+
+// ---------- bots que conversam ----------
+// Cada bot tem um jeito (desconfiado, brincalhão, dramático, calmo) e fala no chat da votação: acusa quem vai votar,
+// se defende quando citam o nome dele e reage quando é pego. Intruso bot também acusa (é blefe).
+const FALAS = {
+  acusa: [
+    ['Tô de olho em {T} 👀', 'A dica de {T} não bateu com nada.', '{T}, explica essa aí!', 'Desconfio de {T}. Muito quieto.'],
+    ['{T} tá suando frio 😂', 'Aposto meu pastel que é {T}.', '{T} deu dica de quem não sabe nada kkk', 'Ih, {T} ficou vermelho!'],
+    ['Eu SINTO que é {T}!', 'Gente, {T} hesitou! Eu vi!', 'Nunca confiei em {T}. Nunca!', '{T}... como você pôde?! 😱'],
+    ['Pensando bem... vou de {T}.', 'A dica de {T} foi vaga demais.', 'Voto em {T}, mas sem certeza.', 'Analisando tudo: {T}.'],
+  ],
+  dica: ['"{C}"? Que dica foi essa, {T}?', '{T} falou "{C}"... estranho, hein?', 'Quem fala "{C}" tá perdido. Né, {T}?'],
+  ninguem: ['Sei não... acho que não tem intruso.', 'Tá todo mundo falando a mesma coisa. Ninguém!', 'Vou arriscar: não tem intruso nessa.'],
+  defende: ['Eu?! Minha dica foi perfeita!', 'Calma, eu sou inocente! 😤', 'Tá me acusando por quê?', 'Se for eu, eu como meu chapéu.', 'Olha quem fala!', 'Foi mal, mas não sou eu não.'],
+  pego: ['Eita, me pegaram! 😅', 'Deixa eu pensar na palavra...', 'Ainda dá para virar!'],
+  eliminado: ['Injustiça! 😭', 'Vocês vão se arrepender...', 'Tá bom, eu saio. Mas fiquem espertos!'],
+};
+// mesmas falas em inglês e espanhol (a sala escolhe pelo idioma das palavras)
+const FALAS_LANG = {
+  pt: FALAS,
+  en: {
+    acusa: [
+      ['I’m watching {T} 👀', '{T}’s clue didn’t fit at all.', '{T}, explain that one!', 'I suspect {T}. Way too quiet.'],
+      ['{T} is sweating 😂', 'I bet my lunch it’s {T}.', '{T} gave a clue like they know nothing lol', 'Ooh, {T} is blushing!'],
+      ['I FEEL it’s {T}!', 'Guys, {T} hesitated! I saw it!', 'I never trusted {T}. Never!', '{T}... how could you?! 😱'],
+      ['On second thought... I’ll go with {T}.', '{T}’s clue was too vague.', 'Voting {T}, but not sure.', 'Looking at everything: {T}.'],
+    ],
+    dica: ['"{C}"? What kind of clue is that, {T}?', '{T} said "{C}"... weird, huh?', 'Whoever says "{C}" is lost. Right, {T}?'],
+    ninguem: ['Not sure... I think there’s no impostor.', 'Everyone is saying the same thing. Nobody!', 'I’ll risk it: no impostor this time.'],
+    defende: ['Me?! My clue was perfect!', 'Easy, I’m innocent! 😤', 'Why are you accusing me?', 'If it’s me, I’ll eat my hat.', 'Look who’s talking!', 'Sorry, but it’s not me.'],
+    pego: ['Oops, you got me! 😅', 'Let me think about the word...', 'I can still turn this around!'],
+    eliminado: ['That’s unfair! 😭', 'You’ll regret this...', 'Fine, I’m out. But stay sharp!'],
+  },
+  es: {
+    acusa: [
+      ['Tengo el ojo en {T} 👀', 'La pista de {T} no encaja con nada.', '{T}, ¡explica esa!', 'Sospecho de {T}. Muy callado.'],
+      ['{T} está sudando 😂', 'Apuesto mi empanada a que es {T}.', '{T} dio pista de quien no sabe nada jaja', '¡Uy, {T} se puso rojo!'],
+      ['¡SIENTO que es {T}!', '¡Gente, {T} dudó! ¡Lo vi!', 'Nunca confié en {T}. ¡Nunca!', '{T}... ¿cómo pudiste? 😱'],
+      ['Pensándolo bien... voy por {T}.', 'La pista de {T} fue muy vaga.', 'Voto por {T}, pero no estoy seguro.', 'Analizando todo: {T}.'],
+    ],
+    dica: ['¿"{C}"? ¿Qué pista fue esa, {T}?', '{T} dijo "{C}"... raro, ¿no?', 'Quien dice "{C}" está perdido. ¿Verdad, {T}?'],
+    ninguem: ['No sé... creo que no hay intruso.', 'Todos dicen lo mismo. ¡Nadie!', 'Voy a arriesgar: no hay intruso esta vez.'],
+    defende: ['¿Yo? ¡Mi pista fue perfecta!', '¡Calma, soy inocente! 😤', '¿Por qué me acusas?', 'Si soy yo, me como el sombrero.', '¡Mira quién habla!', 'Perdón, pero no soy yo.'],
+    pego: ['¡Uy, me atraparon! 😅', 'Déjame pensar la palabra...', '¡Todavía puedo dar vuelta esto!'],
+    eliminado: ['¡Injusticia! 😭', 'Se van a arrepentir...', 'Bueno, salgo. ¡Pero atentos!'],
+  },
+};
+const falas = (room) => FALAS_LANG[room.settings.lang] || FALAS;
+const persona = (b) => (typeof b.persona === 'number' ? b.persona : 0);
+const fala = (lista, t, c) => pick(lista).replace(/\{T\}/g, t || '').replace(/\{C\}/g, c || '');
+function botDiz(room, b, text) {
+  if (room.phase !== 'vote' && room.phase !== 'guess') return;
+  room.chat.push({ pid: b.id, text: clean(text, 120) });
+  if (room.chat.length > 60) room.chat.shift();
+}
+function falaDoBot(room, b) {
+  const alvo = botVote(room, b);
+  if (alvo === NINGUEM) return fala(falas(room).ninguem);
+  const t = findPlayer(room, alvo);
+  if (!t) return null;
+  const dicas = room.clues.filter((c) => c.pid === alvo && c.text && c.text.length > 1 && !c.draw && c.text !== '—' && c.text !== '⏰');
+  if (dicas.length && crypto.randomInt(3) === 0) return fala(falas(room).dica, t.name, dicas[dicas.length - 1].text);
+  return fala(falas(room).acusa[persona(b) % FALAS.acusa.length], t.name);
+}
+// alguém citou o nome do bot no chat: ele se defende (uma vez por votação)
+function botsRespondem(room, autor, text) {
+  if (room.phase !== 'vote') return;
+  const t = norm(text);
+  const key = `${room.matchRound}|${room.voltas}`;
+  for (const b of room.players.filter((x) => x.bot && vivos(room).includes(x.id))) {
+    const nome = norm(b.name).split(' ')[0];
+    if (!nome || !t.includes(nome) || room.botFalou[b.id + 'def'] === key) continue;
+    room.botFalou[b.id + 'def'] = key;
+    room.botTimers.push(setTimeout(() => {
+      if (rooms.get(room.code) !== room || room.phase !== 'vote' || `${room.matchRound}|${room.voltas}` !== key) return;
+      botDiz(room, b, fala(falas(room).defende) + (crypto.randomInt(2) ? ` ${fala(falas(room).acusa[persona(b) % 4], autor.name)}` : ''));
+      broadcast(room);
+    }, botMs(1200, 2000)));
+  }
 }
 function bots(room) {
-  const key = `${room.matchRound}|${room.phase}|${room.turn}`;
+  const key = `${room.matchRound}|${room.voltas}|${room.phase}|${room.turn}`;
   if (key === room.botKey) return;
   room.botKey = key;
   for (const t of room.botTimers) clearTimeout(t);
@@ -358,9 +554,17 @@ function bots(room) {
     const cur = findPlayer(room, room.order[room.turn % room.order.length]);
     if (cur && cur.bot) later(botMs(1500, 2500), () => act(room, cur, { type: 'clue', text: botClue(room, cur) }));
   } else if (room.phase === 'vote') {
-    for (const b of roster) later(botMs(2000, 5000), () => { if (!room.votes[b.id]) act(room, b, { type: 'vote', target: botVote(room, b) }); });
+    const vivosBots = roster.filter((b) => !room.out.includes(b.id));
+    const lo = room.lastOut && room.lastOut.id && findPlayer(room, room.lastOut.id);
+    if (lo && lo.bot && room.lastOut.n === room.voltas) later(botMs(300, 600), () => botDiz(room, lo, fala(falas(room).eliminado)));
+    // até 2 bots puxam conversa antes de votar
+    shuffle(vivosBots).slice(0, 2).forEach((b, i) => later(botMs(900 + i * 1600, 1400), () => { const f = falaDoBot(room, b); if (f) botDiz(room, b, f); }));
+    for (const b of vivosBots) later(botMs(4000, 5000), () => { if (!room.votes[b.id] && room.phase === 'vote') act(room, b, { type: 'vote', target: botVote(room, b) }); });
   } else if (room.phase === 'guess') {
-    for (const b of roster.filter((x) => room.impostorIds.includes(x.id))) later(botMs(2500, 3000), () => act(room, b, { type: 'guess', text: pick(listaDaRodada(room)) || 'sei lá' }));
+    for (const b of roster.filter((x) => room.impostorIds.includes(x.id))) {
+      later(botMs(400, 600), () => botDiz(room, b, fala(falas(room).pego)));
+      later(botMs(2500, 3000), () => act(room, b, { type: 'guess', text: pick(room.possible || listaDaRodada(room)) || 'sei lá' }));
+    }
   }
 }
 
@@ -375,7 +579,7 @@ function act(room, player, body) {
     case 'category': {
       if (room.phase !== 'lobby' || !isHost) fail('Só o anfitrião muda a categoria.');
       const c = clean(body.value, 30);
-      if (c !== 'Todas' && c !== CUSTOM && !WORDS[c]) fail('Categoria inválida.');
+      if (c !== 'Todas' && c !== CUSTOM && !banco(room)[c]) fail('Categoria inválida.');
       if (PREMIUM_CATS.has(c) && !(room.premium > Date.now())) fail('🔒 Esse pacote vem com o Passe da Noite ou a Vila Completa.');
       room.category = c;
       break;
@@ -399,6 +603,7 @@ function act(room, player, body) {
       if (LOBBY_ONLY.includes(key)) { if (room.phase !== 'lobby') fail('Esse ajuste só muda no lobby.'); }
       else if (room.phase !== 'lobby' && room.phase !== 'result') fail('Os tempos mudam no lobby ou entre as rodadas.');
       setSetting(room, key, body.value);
+      if (key === 'lang' && room.category !== CUSTOM) room.category = 'Todas';   // as categorias mudam com o idioma
       break;
     }
     case 'avatar': {
@@ -426,6 +631,7 @@ function act(room, player, body) {
       const used = new Set(room.players.map((p) => norm(p.name)));
       const b = makePlayer(BOT_NAMES.find((n) => !used.has(norm(n))) || `Bot ${room.players.length + 1}`, pickAvatar(room));
       b.bot = true;
+      b.persona = room.players.filter((x) => x.bot).length % 4;
       room.players.push(b);
       break;
     }
@@ -516,17 +722,17 @@ function act(room, player, body) {
         if (draw.length > DRAW_MAX || !/^[0-9, |]+$/.test(draw) || !/\d/.test(draw)) fail('Desenho inválido.');
         player.stats.clueMs += Date.now() - room.turnStart;
         player.stats.clues++;
-        room.clues.push({ pid: player.id, text: '✏️', draw, round: Math.floor(room.turn / room.order.length) + 1 });
+        room.clues.push({ pid: player.id, text: '✏️', draw, round: volta(room) });
         room.turn++;
         break;
       }
-      const text = clean(body.text, 24);
-      if (!text) fail('Escreva uma dica.');
+      const text = clean(body.text, pergunta(room) ? 40 : 24);
+      if (!text) fail(pergunta(room) ? 'Escreva sua resposta.' : 'Escreva uma dica.');
       const own = room.impostorIds.includes(player.id) ? room.altWord : room.word;   // compara só com a palavra que a pessoa recebeu
-      if (own && norm(text) === norm(own)) fail('Essa dica entrega a palavra!');
+      if (!pergunta(room) && own && norm(text) === norm(own)) fail('Essa dica entrega a palavra!');
       player.stats.clueMs += Date.now() - room.turnStart;
       player.stats.clues++;
-      room.clues.push({ pid: player.id, text, round: Math.floor(room.turn / room.order.length) + 1 });
+      room.clues.push({ pid: player.id, text, round: volta(room) });
       room.turn++;
       break;
     }
@@ -537,6 +743,7 @@ function act(room, player, body) {
       if (!text) fail('Mensagem vazia.');
       room.chat.push({ pid: player.id, text });
       if (room.chat.length > 60) room.chat.shift();
+      if (!player.bot) botsRespondem(room, player, text);
       break;
     }
     case 'react': {
@@ -551,7 +758,9 @@ function act(room, player, body) {
     case 'vote': {
       if (room.phase !== 'vote') fail('Não é hora de votar.');
       if (!room.roster.includes(player.id)) fail('Você entra na próxima rodada.');
-      if (body.target === player.id || !room.roster.includes(body.target)) fail('Voto inválido.');
+      if (room.out.includes(player.id)) fail('Você foi eliminado nesta rodada.');
+      const semIntruso = body.target === NINGUEM && room.settings.nenhum && !room.settings.elim;
+      if (!semIntruso && (body.target === player.id || !room.roster.includes(body.target) || room.out.includes(body.target))) fail('Voto inválido.');
       room.votes[player.id] = body.target;
       break;
     }
