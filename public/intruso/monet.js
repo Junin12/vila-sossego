@@ -8,7 +8,7 @@ const Monet = (() => {
   const KEY = 'intruso-monet', IDS = ['remove_ads', 'avatar_pack', 'vila_completa', 'passe_noite'];
   const PASSE_MS = 24 * 60 * 60 * 1000;
   const REWARD_XP = 30, REWARD_PER_DAY = 3, GAP_MS = 3 * 60 * 1000, EVERY = 2;
-  let s = Object.assign({ owned: [], prices: {}, matches: 0, lastAd: 0, rewardDay: '', rewardCount: 0, passeAte: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+  let s = Object.assign({ owned: [], prices: {}, matches: 0, lastAd: 0, rewardDay: '', rewardCount: 0, passeAte: 0, fins: 0, vitorias: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
   let listeners = [], pendingReward = null, fail = null;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ok */ } };
   const today = () => new Date().toISOString().slice(0, 10);
@@ -30,7 +30,12 @@ const Monet = (() => {
       else if (!e.ok && fail) fail();
       pendingReward = null; fail = null;
       emit();
-    } else if (e.type === 'error') emit();
+    } else if (e.type === 'pending') {
+      if (typeof toast === 'function') toast('Compra pendente: libera assim que o pagamento for confirmado.', true);
+    } else if (e.type === 'error') {
+      if (typeof toast === 'function') toast(e.msg ? String(e.msg).slice(0, 120) : 'Não deu para concluir a compra agora. Tente de novo em instantes.');
+      emit();
+    }
   };
 
   if (native) { call('init'); }
@@ -58,6 +63,13 @@ const Monet = (() => {
       return s.rewardCount < REWARD_PER_DAY;
     },
     rewardsLeft() { this.canReward(); return Math.max(0, REWARD_PER_DAY - s.rewardCount); },
+    // Fim de partida: pede avaliação na loja (janela do próprio Google, dentro do app) na 2ª partida e depois de vitórias.
+    // O Google decide se mostra; chamar a mais não incomoda ninguém.
+    depoisDaPartida(venceu) {
+      if (!native || typeof native.review !== 'function') return;
+      s.fins++; if (venceu) s.vitorias++; save();
+      if (s.fins === 2 || (venceu && (s.vitorias === 2 || s.vitorias % 5 === 0))) setTimeout(() => call('review'), 4000);
+    },
     rewarded(cb, onFail) { if (!this.canReward()) return; pendingReward = cb; fail = onFail || null; call('showRewarded'); },
     // Funções nativas (no app Android o navegador embutido não tem compartilhar/baixar/abrir links).
     openUrl: (url) => { if (native && native.openUrl) { call('openUrl', url); return true; } return false; },

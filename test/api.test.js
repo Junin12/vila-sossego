@@ -23,6 +23,17 @@ async function main() {
   for (const p of ['/tv', '/intruso', '/cara-de-pau']) assert.equal((await fetch(base + p + '?sala=AB', { redirect: 'manual' })).headers.get('location'), p + '/?sala=AB', 'sem barra vai para a pasta');
   assert.equal((await get('/healthz')).text, 'ok');
 
+  // app do Intruso (telas dentro do aparelho): CORS só para a origem do app e só na API do Intruso
+  const APP = 'https://appassets.androidplatform.net';
+  const pre = await fetch(base + '/intruso/api/create', { method: 'OPTIONS', headers: { Origin: APP, 'Access-Control-Request-Method': 'POST' } });
+  assert.equal(pre.status, 204, 'preflight do app');
+  assert.equal(pre.headers.get('access-control-allow-origin'), APP);
+  const cri = await fetch(base + '/intruso/api/create', { method: 'POST', headers: { Origin: APP, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'App', avatar: 1 }) });
+  assert.equal(cri.status, 200);
+  assert.equal(cri.headers.get('access-control-allow-origin'), APP, 'resposta da API libera o app');
+  assert.equal((await fetch(base + '/intruso/api/create', { method: 'POST', headers: { Origin: 'https://outro.site', 'Content-Type': 'application/json' }, body: '{"name":"X"}' })).headers.get('access-control-allow-origin'), null, 'outro site não');
+  assert.equal((await fetch(base + '/cara-de-pau/api/create', { method: 'OPTIONS', headers: { Origin: APP } })).headers.get('access-control-allow-origin'), null, 'só o Intruso');
+
   for (const [slug, nBots, extra] of [['cara-de-pau', 3, { key: 'eventos', value: 1 }], ['ninguem-dorme', 6, { key: 'diaSecs', value: 60 }]]) {
     const api = (p, b) => post(`/${slug}/api/${p}`, b);
     const host = await api('create', { name: 'Ana', avatar: 3 });

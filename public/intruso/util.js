@@ -5,6 +5,15 @@ const ls = {
   del(k) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
 
+// ---------- app da Play Store ----------
+// No app Android (br.com.intruso.jogo) as telas vêm de dentro do aparelho (https://appassets.androidplatform.net):
+// abrem na hora, o modo 1 celular funciona sem internet e as salas falam com o servidor pela internet.
+// No app o Intruso é um jogo só: nada de Passaporte da Vila, Noite de Festa, telão ou links para outros jogos.
+const NO_APP = location.hostname === 'appassets.androidplatform.net';
+const API = NO_APP ? 'https://vila-sossego.onrender.com/intruso/' : '';
+const SITE_INTRUSO = 'https://wiapps.com.br/intruso/';
+const LOJA_INTRUSO = 'https://play.google.com/store/apps/details?id=br.com.intruso.jogo';
+
 // Monta elementos só com textContent/atributos: nada de innerHTML com dado de jogador.
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);

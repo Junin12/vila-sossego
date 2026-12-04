@@ -11,7 +11,7 @@ const Momentos = (() => {
     return new Promise((resolve) => {
       const img = new Image();
       img.onload = () => resolve(img); img.onerror = () => resolve(null);
-      if (typeof i === 'string' && i.startsWith('f:')) { const [, id, v] = i.split(':'); img.src = `${fotoBase}&id=${id}&v=${v}`; return; }
+      if (typeof i === 'string' && i.startsWith('f:')) { const [, id, v] = i.split(':'); img.crossOrigin = 'anonymous'; img.src = `${fotoBase}&id=${id}&v=${v}`; return; }
       const a = (window.AVATARS || [])[i] || (window.AVATARS || [])[0];
       if (!a) { resolve(null); return; }
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${a.bg}"/>${a.art}</svg>`);
@@ -71,7 +71,7 @@ const Momentos = (() => {
     if (!blob.size && mime.includes('mp4') && MediaRecorder.isTypeSupported('video/webm')) { mime = 'video/webm'; blob = await gravar(mime); }
     if (!blob.size) throw new Error('Não consegui gravar o vídeo neste aparelho. Use o Álbum (imagem).');
     const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-    return new File([blob], `vila-melhores-momentos.${ext}`, { type: blob.type });
+    return new File([blob], `melhores-momentos.${ext}`, { type: blob.type });
   }
 
   function fundo(x, d) {
@@ -125,8 +125,15 @@ const Momentos = (() => {
   async function compartilhar(d, avisar) {
     avisar('🎬 Montando o vídeo… (uns 10 segundos)');
     const file = await gerar(d);
+    // app Android (Intruso na Play Store): o navegador embutido não compartilha nem baixa arquivo; o app faz isso
+    const app = window.AndroidApp;
+    if (app && typeof app.shareFile === 'function') {
+      const b64 = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = erro; r.readAsDataURL(file); });
+      app.shareFile(b64, file.type || 'video/mp4', file.name, d.titulo || '');
+      return;
+    }
     try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Melhores momentos da Vila' }); return; }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Melhores momentos da noite' }); return; }
     } catch { return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(file); a.download = file.name;

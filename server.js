@@ -12,6 +12,7 @@ const nuvem = criarNuvem();   // passaporte online, ranking, A Turma (Supabase s
 
 const PORT = process.env.PORT || Number(process.argv[2]) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
+const APP_ORIGIN = 'https://appassets.androidplatform.net';
 
 const GAMES = {
   'cara-de-pau': createRooms(require('./cara-de-pau/jogo'), { slug: 'cara-de-pau', festa, nuvem }),
@@ -49,6 +50,15 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  // O app do Intruso na Play Store carrega as telas de dentro do aparelho (origem appassets) e chama a API daqui.
+  if (req.headers.origin === APP_ORIGIN && (url.pathname.startsWith('/intruso/api/') || url.pathname === '/healthz')) {
+    res.setHeader('Access-Control-Allow-Origin', APP_ORIGIN);
+    res.setHeader('Vary', 'Origin');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' });
+      res.end(); return;
+    }
+  }
   const m = url.pathname.match(/^\/([a-z-]+)\/api(\/[a-z]+)$/);
   if (m && GAMES[m[1]]) {
     GAMES[m[1]].handle(req, res, url, m[2], readJson)

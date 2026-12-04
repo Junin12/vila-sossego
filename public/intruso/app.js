@@ -48,7 +48,7 @@ const TelaAcesa = (() => {
 
 // ---------- Passaporte da Vila (mesmo endereço dos outros jogos da vila = mesmo passaporte) ----------
 // As rodadas vão somando aqui; no placar final a partida inteira conta no passaporte (ver ../comum/perfil.js).
-const VilaPass = (() => {
+const VilaPass = NO_APP ? { round() {}, match() {}, panel: () => null, clear() {} } : (() => {
   const load = () => { try { return Perfil.touch(Object.assign(Perfil.blank(), JSON.parse(ls.get('vila-perfil')) || {})); } catch { return Perfil.touch(Perfil.blank()); } };
   let gain = null;
   function round(code, { wasImp, won, votedRight }) {
@@ -164,7 +164,9 @@ const isMyTurn = (s) => !!s && s.phase === 'clues' && s.role !== 'spectator' && 
 const nz = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const fmtSecs = (n) => (n ? `${n}s` : 'Sem limite');
 const baseUrl = () => location.origin + location.pathname;
-const roomUrl = () => `${baseUrl()}?sala=${state.code}`;
+// No app o convite aponta para a página do Intruso no wiapps (abre o app em quem tem; quem não tem joga no navegador ou baixa).
+const roomUrl = () => `${NO_APP ? SITE_INTRUSO : baseUrl()}?sala=${state.code}`;
+const linkDoJogo = () => (NO_APP ? LOJA_INTRUSO : baseUrl());
 
 function toast(msg, ok) {
   toastEl.textContent = msg;
@@ -176,23 +178,26 @@ function toast(msg, ok) {
 
 async function api(path, body) {
   try {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
     return j;
   } catch (e) {
-    toast(e instanceof TypeError ? 'Sem conexão com o servidor.' : e.message);
+    toast(e instanceof TypeError ? (NO_APP ? 'Sem internet agora. Sem sinal? Toque em "Jogar em 1 celular só".' : 'Sem conexão com o servidor.') : e.message);
     throw e;
   }
 }
+
+// O servidor dorme quando ninguém joga e leva até 1 minuto para acordar: no app, já cutuca ao abrir.
+if (NO_APP) fetch(API.replace(/intruso\/$/, 'healthz'), { cache: 'no-store' }).catch(() => {});
 
 const act = (type, extra) => api('api/act', { code: session.code, pid: session.pid, type, ...extra }).catch(() => {});
 
 function connect() {
   if (es) es.close();
   TelaAcesa.ligar();
-  FOTO_BASE =`api/foto?code=${encodeURIComponent(session.code)}`;
-  es = new EventSource(`api/events?code=${encodeURIComponent(session.code)}&pid=${encodeURIComponent(session.pid)}`);
+  FOTO_BASE = `${API}api/foto?code=${encodeURIComponent(session.code)}`;
+  es = new EventSource(`${API}api/events?code=${encodeURIComponent(session.code)}&pid=${encodeURIComponent(session.pid)}`);
   es.onopen = () => { connEl.hidden = true; };
   es.onmessage = (e) => {
     const prev = state;
@@ -241,7 +246,9 @@ function onState(prev, s) {
     if (!first) { Snd.drum(); toast(`🎲 Prenda para ${s.prenda.para}: ${s.prenda.texto}`, true); }
   }
   // Noite de Festa: o anfitrião abriu o próximo jogo; a turma vai junto
-  if (s.next && !indo && s.hostId !== s.you) {
+  // anúncio entre partidas: quando a sala volta do placar final para o saguão (todo mundo, não só o anfitrião)
+  if (prev && prev.phase === 'final' && s.phase === 'lobby') Monet.afterMatch();
+  if (s.next && !indo && s.hostId !== s.you && !NO_APP) {
     indo = true;
     toast('🎉 Próximo jogo da noite!', true);
     setTimeout(() => { location.href = `../${s.next.slug}/?sala=${encodeURIComponent(s.next.code)}&entrar=1`; }, 1600);
@@ -354,6 +361,7 @@ function onFinal(s) {
       matchGain = Profile.onMatch(prof, { champion: !!champion });
       saveProf();
       VilaPass.match(s.code, !!champion);
+      Monet.depoisDaPartida(!!champion);   // no app: pede avaliação na loja nos momentos bons
     }
   }
 }
@@ -499,12 +507,22 @@ function homeScreen() {
     h('button', { class: 'btn primary', type: 'button', 'data-act': 'create' }, 'Criar sala'),
     h('form', { class: 'form-row', 'data-form': 'join' }, codeIn, h('button', { class: 'btn', type: 'submit' }, 'Entrar')),
     h('button', { class: 'btn', type: 'button', 'data-act': 'local' }, 'Jogar em 1 celular só'),
-    h('p', { class: 'hint light' }, 'Todo mundo na mesma roda: o celular passa de mão em mão.'),
+    h('p', { class: 'hint light' }, NO_APP ? 'Todo mundo na mesma roda: o celular passa de mão em mão. Funciona sem internet.' : 'Todo mundo na mesma roda: o celular passa de mão em mão.'),
+    appBanner(),
     VilaPass.panel(),
-    h('a', { class: 'other', href: '../cara-de-pau/' }, h('span', { class: 'oe' }, '🤥'),
+    NO_APP ? null : h('a', { class: 'other', href: '../cara-de-pau/' }, h('span', { class: 'oe' }, '🤥'),
       h('span', {}, h('small', {}, 'Também na Vila Sossego'), h('b', {}, 'Cara de Pau')), h('span', { class: 'vp-go' }, '→')),
-    h('a', { class: 'other', href: '../ninguem-dorme/' }, h('span', { class: 'oe' }, '🌙'),
+    NO_APP ? null : h('a', { class: 'other', href: '../ninguem-dorme/' }, h('span', { class: 'oe' }, '🌙'),
       h('span', {}, h('small', {}, 'Também na Vila Sossego'), h('b', {}, 'Ninguém Dorme')), h('span', { class: 'vp-go' }, '→')));
+}
+
+// No navegador de um Android: convite para abrir a sala no app (ou baixar). O link intent:// cai na loja se o app não estiver instalado.
+function appBanner() {
+  if (NO_APP || !/Android/i.test(navigator.userAgent)) return null;
+  const sala = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  const href = `intent://sala/${sala}#Intent;scheme=intruso;package=br.com.intruso.jogo;S.browser_fallback_url=${encodeURIComponent(LOJA_INTRUSO)};end`;
+  return h('a', { class: 'other', href, 'data-key': 'appbanner' }, h('span', { class: 'oe' }, '📲'),
+    h('span', {}, h('small', {}, 'Intruso para Android'), h('b', {}, sala.length === 4 ? `Abrir a sala ${sala} no app` : 'Jogar pelo app')), h('span', { class: 'vp-go' }, '→'));
 }
 
 function profileScreen() {
@@ -527,7 +545,8 @@ function profileScreen() {
         h('div', {}, h('b', {}, a.name), h('small', {}, a.desc)))))),
     h('section', { class: 'panel' }, h('h2', {}, 'Personagens exclusivos'),
       h('ul', { class: 'achs' }, Profile.UNLOCKS.map((u) => h('li', { class: 'ach' + (Profile.unlocked(prof, u.i) ? ' on' : ''), 'data-key': 'u' + u.i },
-        av(u.i, 44), h('div', {}, h('b', {}, AVATARS[u.i].name), h('small', {}, Profile.unlocked(prof, u.i) ? 'Desbloqueado' : u.req)))))));
+        av(u.i, 44), h('div', {}, h('b', {}, AVATARS[u.i].name), h('small', {}, Profile.unlocked(prof, u.i) ? 'Desbloqueado' : u.req)))))),
+    h('p', { class: 'hint light', style: 'text-align:center' }, h('a', { href: 'privacidade.html' }, 'Política de privacidade')));
 }
 
 function lobbyScreen() {
@@ -561,10 +580,10 @@ function lobbyScreen() {
         h('p', { class: 'hint' }, 'A foto fica só nesta sala, enquanto ela existir. Ninguém guarda.')) : null,
       host ? h('button', { class: 'btn', type: 'button', 'data-act': 'addBot', disabled: s.players.length >= 10 }, '🤖 Chamar um bot') : null,
       host && need > 0 ? h('p', { class: 'sub' }, 'Sem gente suficiente? Chame bots e jogue agora.') : null),
-    h('div', { class: 'two' },
+    NO_APP ? null : h('div', { class: 'two' },
       h('button', { class: 'btn', type: 'button', 'data-act': 'tv' }, '📺 Telão'),
       h('button', { class: `btn${s.festa ? ' good' : ''}`, type: 'button', 'data-act': 'festa', disabled: !host }, s.festa ? '🎉 Festa ligada' : '🎉 Noite de Festa')),
-    showTv ? h('section', { class: 'panel flat tvinfo', 'data-key': 'tvinfo' }, h('h2', {}, '📺 Jogar no telão'),
+    showTv && !NO_APP ? h('section', { class: 'panel flat tvinfo', 'data-key': 'tvinfo' }, h('h2', {}, '📺 Jogar no telão'),
       h('p', {}, 'Na TV ou no notebook, abra ', h('b', {}, SITE_TV), ' e digite o código ', h('b', {}, s.code), '. O telão mostra as dicas, a votação e o placar; a palavra continua só no celular.'),
       h('a', { class: 'btn', href: `../tv/?sala=${s.code}`, target: '_blank', rel: 'noopener' }, 'Abrir o telão neste aparelho'),
       s.tv ? h('p', { class: 'hint' }, '📺 Telão conectado!') : null) : null,
@@ -839,7 +858,7 @@ function timesPanel(s) {
 // Noite de Festa: placar da noite e próximo jogo
 function festaPlacar() {
   const f = state && state.festa;
-  if (!f || !f.jogos) return null;
+  if (!f || !f.jogos || NO_APP) return null;
   return h('section', { class: 'panel placar-festa', 'data-key': 'festa' }, h('h2', {}, `🎉 Noite de Festa · ${f.jogos} jogo(s)`),
     h('ol', { class: 'rows' }, f.placar.map((p, i) => h('li', { class: 'row', 'data-key': 'f' + i }, h('span', { class: 'rank' }, i + 1), av(p.avatar, 40),
       h('div', { class: 'rname' }, h('span', { class: 'nm' }, p.name)), h('b', { class: 'pts' }, `${p.pontos}`)))));
@@ -851,7 +870,7 @@ function prendaPanel() {
     h('button', { class: 'btn', type: 'button', 'data-act': 'prenda' }, pr ? '🎲 Sortear outra' : '🎲 Sortear prenda'));
 }
 function festaNext() {
-  if (!state.festa || !isHost()) return null;
+  if (!state.festa || !isHost() || NO_APP) return null;
   const jogos = [['cara-de-pau', '🤥 Cara de Pau'], ['ninguem-dorme', '🌙 Ninguém Dorme'], ['intruso', '🕵️ Intruso']];
   return h('section', { class: 'panel', 'data-key': 'festa-next' }, h('h2', {}, '🎉 Próximo jogo da noite'),
     h('div', { class: 'chips' }, jogos.map(([slug, nome]) => h('button', { class: 'chip', type: 'button', 'data-act': 'proximo', 'data-j': slug }, nome))),
@@ -867,7 +886,7 @@ function summaryText(s) {
   const aw = awardList(s).map((a) => `${a.emoji} ${a.label}: ${a.name}`);
   const rest = rows.filter((r) => r.rank > 1).slice(0, 3).map((r) => `${r.rank}º ${r.p.name} (${r.p.score})`).join(' · ');
   return [`🕵️ Intruso: fim de partida (${s.settings.total} rodadas)!`, `👑 ${tops} ${rows.filter((r) => r.rank === 1).length > 1 ? 'empataram' : 'é o campeão'} com ${rows[0].p.score} pts`,
-    rest, ...aw, `Joga com a gente: ${baseUrl()}`].filter(Boolean).join('\n');
+    rest, ...aw, `Joga com a gente: ${linkDoJogo()}`].filter(Boolean).join('\n');
 }
 
 function finalScreen() {
@@ -941,7 +960,7 @@ async function enter(path, body) {
   ls.set('intruso-avatar', myAvatar);
   Snd.unlock();
   try {
-    const r = await api(path, { name, avatar: myAvatar, pp: ls.get('vila-pp') || undefined, ...body });
+    const r = await api(path, { name, avatar: myAvatar, pp: (!NO_APP && ls.get('vila-pp')) || undefined, ...body });
     session = { code: r.code, pid: r.pid };
     ls.set('intruso-sessao', JSON.stringify(session));
     connect();
@@ -964,7 +983,7 @@ async function saveCard() {
   const s = state;
   try {
     const rows = rankingOf(s).map((r) => r.p);
-    const blob = await Share.card({ rows, rounds: s.settings.total, link: baseUrl(), awards: awardList(s).map((a) => ({ label: a.label, name: a.name })) });
+    const blob = await Share.card({ rows, rounds: s.settings.total, link: NO_APP ? 'Intruso na Play Store' : baseUrl(), awards: awardList(s).map((a) => ({ label: a.label, name: a.name })) });
     if (Monet.available) {
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
       if (Monet.shareImage(b64, summaryText(s))) return;
@@ -1027,7 +1046,7 @@ const ACT = {
     setTimeout(() => { location.href = r.slug === 'intruso' ? `./?sala=${r.code}` : `../${r.slug}/`; }, 1200);
   },
   next: () => act('next'),
-  rematch: () => { act('rematch'); Monet.afterMatch(); },
+  rematch: () => act('rematch'),   // o anúncio entre partidas sai em onState (final → saguão) para todos
   buy: (el) => Monet.buy(el.dataset.id),
   watchAd: () => Monet.rewarded((xp) => {
     const g = Profile.bonus(prof, xp); saveProf();
@@ -1094,6 +1113,20 @@ document.addEventListener('change', async (e) => {
     act('foto', { data });
   } catch { toast('Não consegui usar essa foto.'); }
 });
+
+// Botão voltar do Android: fecha o que estiver aberto antes de mandar o app para trás. Devolve true se cuidou.
+window.onVoltar = () => {
+  if (pickerOpen || showQR || showTimes || showTv) { pickerOpen = showQR = showTimes = showTv = false; render(); return true; }
+  // o modo 1 celular fica salvo: dá para voltar a ele depois
+  if (!state && tab !== 'home') { tab = 'home'; window.scrollTo(0, 0); render(); return true; }
+  return false;
+};
+// Link de convite tocado com o app já aberto: entra na sala nova.
+window.abrirSala = (code) => {
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  if (code.length !== 4 || (session && session.code === code)) return;
+  location.replace(`./?sala=${code}&entrar=1`);
+};
 
 render();
 if (session) connect();
