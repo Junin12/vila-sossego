@@ -187,6 +187,7 @@ const imps = (ps) => ps.filter((p) => p.v.role === 'impostor');
   // ---------- novidades de dezembro/2026 ----------
   const { rooms: SALAS } = require('../intruso/servidor');
   const sala = (ps) => SALAS.get(ps[0].code);
+  const findBot = (r, id) => { const p = r.players.find((x) => x.id === id); return p && p.bot; };
 
   await test('pergunta diferente: intruso recebe outra pergunta, uma resposta por pessoa, pego não chuta', async () => {
     const ps = await room(4); await ps[0].act({ type: 'settings', key: 'mode', value: 2 });
@@ -282,6 +283,97 @@ const imps = (ps) => ps.filter((p) => p.v.role === 'impostor');
     for (let t = 0; t < 150 && !h.v.chat.some((m) => m.pid === bot.id); t++) await sleep(20);
     assert.ok(h.v.chat.some((m) => m.pid !== h.pid), 'algum bot falou');
     assert.ok(h.v.chat.some((m) => m.pid === bot.id), 'o bot citado respondeu');
+  });
+
+  // ---------- melhorias (dez/2026) ----------
+  await test('palpite aceita hífen, plural e erro de digitação; outra palavra da categoria não vale', async () => {
+    const T = require('../intruso/texto');
+    assert.ok(T.mesmaPalavra('cachorro quente', 'Cachorro-quente'));
+    assert.ok(T.mesmaPalavra('Pastéis', 'Pastel'));
+    assert.ok(T.mesmaPalavra('abacaxe', 'Abacaxi'));
+    assert.ok(!T.mesmaPalavra('Cabra', 'Cobra', ['Cobra', 'Cabra']));
+    assert.ok(!T.mesmaPalavra('Dente', 'Pente'));
+    assert.ok(T.entrega('pastelaria', 'Pastel') && T.entrega('PASTÉIS', 'Pastel') && !T.entrega('feira', 'Pastel'));
+    const ps = await room(4); await toVote(ps);
+    const r = sala(ps); r.word = 'Cachorro-quente';
+    const imp = imps(ps)[0];
+    for (const p of ps) await p.act({ type: 'vote', target: p === imp ? ps.find((x) => x !== imp).pid : imp.pid });
+    await sleep(20); assert.strictEqual(ps[0].v.phase, 'guess');
+    await imp.act({ type: 'guess', text: 'cachorro quente' }); await sleep(20);
+    assert.strictEqual(ps[0].v.result.reason, 'guessed'); assert.deepStrictEqual(ps[0].v.result.acertos, [imp.pid]);
+  });
+
+  await test('dica no plural ou contendo a palavra é barrada', async () => {
+    const ps = await room(3); await ps[0].act({ type: 'start' }); await sleep(120);
+    const r = sala(ps); r.word = 'Pastel'; r.altWord = null;
+    const cur = byId(ps, ps[0].v.order[ps[0].v.turn % 3]);
+    if (!r.impostorIds.includes(cur.pid)) {
+      assert.strictEqual((await cur.act({ type: 'clue', text: 'pastéis' })).s, 400);
+      assert.strictEqual((await cur.act({ type: 'clue', text: 'Pastelaria' })).s, 400);
+    }
+    assert.strictEqual((await cur.act({ type: 'clue', text: 'feira' })).ok, true);
+  });
+
+  await test('anfitrião pula a vez de quem travou e encerra a votação', async () => {
+    const ps = await room(4); await ps[0].act({ type: 'settings', key: 'clueSecs', value: 0 }); await ps[0].act({ type: 'settings', key: 'voteSecs', value: 0 });
+    await ps[0].act({ type: 'start' }); await sleep(120);
+    assert.strictEqual((await ps[1].act({ type: 'skipTurn' })).s, 400, 'só o anfitrião');
+    for (let i = 0; i < ps[0].v.totalTurns; i++) { assert.strictEqual((await ps[0].act({ type: 'skipTurn' })).ok, true); await sleep(10); }
+    assert.strictEqual(ps[0].v.phase, 'vote'); assert.ok(ps[0].v.clues.every((c) => c.text === '⏭'));
+    assert.strictEqual((await ps[0].act({ type: 'endVote' })).s, 400, 'ninguém votou ainda');
+    await ps[1].act({ type: 'vote', target: ps[2].pid });
+    assert.strictEqual((await ps[0].act({ type: 'endVote' })).ok, true); await sleep(20);
+    assert.ok(['result', 'guess'].includes(ps[0].v.phase));
+  });
+
+  await test('anfitrião tira alguém entre as rodadas, não no meio', async () => {
+    const ps = await room(4); await toVote(ps);
+    assert.strictEqual((await ps[0].act({ type: 'kick', id: ps[3].pid })).s, 400);
+    for (const p of ps) await p.act({ type: 'vote', target: p === ps[1] ? ps[2].pid : ps[1].pid });
+    await sleep(20); const r = sala(ps); if (r.phase === 'guess') { await byId(ps, r.impostorIds[0]).act({ type: 'guess', text: 'zzz' }); await sleep(20); }
+    assert.strictEqual(ps[0].v.phase, 'result');
+    assert.strictEqual((await ps[0].act({ type: 'kick', id: ps[3].pid })).ok, true); await sleep(20);
+    assert.ok(!ps[0].v.players.some((p) => p.id === ps[3].pid));
+    await ps[0].act({ type: 'next' }); await sleep(60);
+    assert.ok(!sala(ps).roster.includes(ps[3].pid));
+  });
+
+  await test('presente de pacotes: um por pessoa e só com a sala trancada', async () => {
+    const ps = await room(3);
+    assert.strictEqual((await ps[1].act({ type: 'presente' })).ok, true);
+    assert.strictEqual((await ps[2].act({ type: 'presente' })).s, 400, 'sala já liberada');
+    sala(ps).premium = 0;
+    assert.strictEqual((await ps[1].act({ type: 'presente' })).s, 400, 'mesma pessoa de novo');
+  });
+
+  await test('cúmplice que vota no inocente não leva "voto errado"', async () => {
+    const ps = await room(6); await ps[0].act({ type: 'settings', key: 'accomplice', value: 1 }); await toVote(ps);
+    const r = sala(ps), acc = byId(ps, r.accompliceId), imp = imps(ps)[0];
+    const inocente = ps.find((p) => p !== acc && p !== imp);
+    for (const p of ps) await p.act({ type: 'vote', target: p === inocente ? acc.pid : inocente.pid });
+    await sleep(30); if (r.phase === 'guess') { await imp.act({ type: 'guess', text: 'zzz' }); await sleep(20); }
+    assert.strictEqual(r.players.find((p) => p.id === acc.pid).stats.wrongVotes, 0);
+  });
+
+  await test('bots dão dicas ligadas à palavra (categorias que eles conhecem)', async () => {
+    const D = require('../intruso/dicas-bots'); const W = require('../public/intruso/words');
+    for (const c of D.categorias) assert.deepStrictEqual(Object.keys(D.DICAS[c]).sort(), [...W[c]].sort(), `${c}: uma linha por palavra`);
+    const c = await post('/intruso/api/create', { name: 'Gente' }); const h = new P('Gente', c.code, c.pid); await h.connect();
+    for (let i = 0; i < 3; i++) await h.act({ type: 'addBot' });
+    await h.act({ type: 'settings', key: 'clueSecs', value: 10 });
+    await h.act({ type: 'start' });
+    for (let t = 0; t < 400 && h.v.phase !== 'vote'; t++) {
+      if (h.v.phase === 'intro') await h.act({ type: 'skip' });
+      if (h.v.phase === 'clues' && h.v.order[h.v.turn % h.v.order.length] === h.pid) await h.act({ type: 'clue', text: 'algo' });
+      await sleep(20);
+    }
+    const r = SALAS.get(c.code);
+    assert.ok(D.categorias.includes(r.wordCategory), 'com bots, "Todas" sorteia categoria conhecida');
+    const ligadas = D.ligadas(r.word), vagas = D.VAGAS[r.wordCategory];
+    const dosBots = r.clues.filter((x) => findBot(r, x.pid) && !r.impostorIds.includes(x.pid));
+    assert.ok(dosBots.length && dosBots.every((x) => ligadas.includes(x.text) || vagas.includes(x.text) || x.text === '⏰'), JSON.stringify([r.word, dosBots]));
+    const doIntruso = r.clues.filter((x) => findBot(r, x.pid) && r.impostorIds.includes(x.pid));
+    assert.ok(doIntruso.every((x) => vagas.includes(x.text) || x.text === '⏰'), JSON.stringify(doIntruso));
   });
 
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
