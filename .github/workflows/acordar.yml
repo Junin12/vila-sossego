@@ -1,0 +1,19 @@
+# Mantém o servidor do Render acordado no horário em que a turma joga.
+# No plano grátis o Render dorme depois de 15 min sem uso e a 1ª partida espera ~50 s (vira nota baixa na loja).
+# Horário: das 8h à 0h de Brasília (11h–3h UTC), a cada 10 min ≈ 500 h/mês, dentro das 750 h grátis do Render.
+# Se passar para o plano pago (Starter), pode apagar este arquivo.
+name: Acordar servidor
+
+on:
+  schedule:
+    - cron: '*/10 11-23 * * *'
+    - cron: '*/10 0-2 * * *'
+  workflow_dispatch:
+
+jobs:
+  acordar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Chamar /healthz
+        run: curl -fsS --max-time 90 --retry 2 https://vila-sossego.onrender.com/healthz || echo "::warning::servidor não respondeu"
