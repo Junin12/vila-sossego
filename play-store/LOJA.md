@@ -10,7 +10,7 @@ Dois apps separados na loja (cada um aparece na sua busca), por dentro o mesmo s
 | APK de teste | `android/saida/ninguem-dorme-debug.apk` | `Intruso/android/saida/intruso-debug.apk` |
 
 ## Antes de publicar (checklist)
-1. **Servidor sem dormir**: plano pago do Render (Starter, ~US$ 7/mês) no serviço `vila-sossego`. No grátis, a 1ª abertura leva até 50 s.
+1. **Servidor sem dormir**: o workflow `.github/workflows/acordar.yml` chama o `/healthz` a cada 10 min das 8h à 0h (Brasília), o que mantém o plano grátis acordado no horário de jogo. Para 24 h sem espera, plano pago do Render (Starter, ~US$ 7/mês) e apague esse workflow.
 2. **Banco online** (passaporte, ranking, A Turma): projeto Supabase `vila-sossego` (ref `ypjifpwftiagauejafeg`, São Paulo,
    grátis) já criado com a tabela `vila_kv`. Falta pôr no Render (Environment): `SUPABASE_URL=https://ypjifpwftiagauejafeg.supabase.co`
    e `SUPABASE_SERVICE_KEY` (Supabase → Project Settings → API Keys → chave secreta / service_role). Sem isso, os dados ficam
@@ -25,7 +25,7 @@ Dois apps separados na loja (cada um aparece na sua busca), por dentro o mesmo s
    | `remove_ads` | permanente | R$ 6,90 | só tira os anúncios (já existe no Intruso) |
    | `avatar_pack` | permanente | R$ 4,90 | personagens do Intruso (já existe) |
 5. **Chave de assinatura**: `keystore.properties` em cada pasta `android/` (ver `keystore.properties.example`), subir
-   `versionCode` e gerar o AAB (`./gradlew bundleRelease`, JBR 21, caminho sem acento).
+   `VERSION_CODE` em `android/gradle.properties` e gerar o AAB (`./gradlew bundleRelease`, JBR 21, caminho sem acento).
 6. **Classificação**: público-alvo **13+** (não marcar "para crianças": as regras de família do Google restringem anúncios).
    O Modo Família continua como opção dentro do jogo.
 7. **Segurança dos dados**: coleta nome/apelido e progresso do jogo (opcional, para salvar o passaporte); foto da sala fica só
