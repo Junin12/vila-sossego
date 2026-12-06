@@ -73,3 +73,8 @@ Os convidados entram pelo link ou QR code, sem instalar.
 ## Site instalável
 - O site agora tem `manifest.webmanifest`, ícones em `public/comum/icones/` e `public/sw.js` (vila-v1). No celular, o Chrome oferece "Instalar app". **Suba a `VERSAO` do `sw.js` a cada publicação.**
 - O service worker não toca nas partidas, na nuvem, no telão nem no Intruso: tudo isso vai sempre direto ao servidor.
+
+## Imagens prontas para a ficha
+- `play-store/capturas/`: 3 capturas de celular 1080×1920 (JPEG), feitas com dados de exemplo: 1-vila.jpg, 2-ninguem-dorme.jpg, 3-cara-de-pau.jpg.
+- `play-store/destaque-1024x500.png`: imagem de destaque.
+- Capturas e destaque são do Ninguém Dorme (o app Android). Não incluí telas do Intruso.
