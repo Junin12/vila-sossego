@@ -66,3 +66,10 @@ Todos recebem a mesma palavra secreta, menos o intruso. Cada um dá uma dica sem
 🏆 Passaporte da Vila: níveis, conquistas, temporada do mês e ranking.
 
 Os convidados entram pelo link ou QR code, sem instalar.
+
+## Ícone da loja
+- `play-store/icone-ninguem-dorme-512.png`: ícone 512×512 que a Play pede na ficha (o app Android só tinha até 192 px). Mesmo desenho da lua do ícone do app.
+
+## Site instalável
+- O site agora tem `manifest.webmanifest`, ícones em `public/comum/icones/` e `public/sw.js` (vila-v1). No celular, o Chrome oferece "Instalar app". **Suba a `VERSAO` do `sw.js` a cada publicação.**
+- O service worker não toca nas partidas, na nuvem, no telão nem no Intruso: tudo isso vai sempre direto ao servidor.
