@@ -641,7 +641,7 @@ Cotovelo: dobrar, dor de amor, mesa
 Antebraço: tatuagem, relógio, entre
 Pulso: relógio, pulseira, batida
 Mão: luva, aperto, aliança
-Palma da mão: linhas, cigana, bater
+Palma da mão: linhas, futuro, bater
 Dedo: anel, apontar, cinco
 Polegar: joinha, curtir, opositor
 Unha: esmalte, manicure, roer
