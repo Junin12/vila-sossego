@@ -208,6 +208,14 @@ function conferirSinal(limite) {
 }
 setInterval(() => { if (!document.hidden) conferirSinal(50000); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirSinal(22000); });
+// Saiu do jogo ou bloqueou a tela: o papel volta escondido (ninguém vê ao pegar o celular na mesa)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  const aberto = secretShown || (typeof loc !== 'undefined' && loc.peek);
+  secretShown = false;
+  if (typeof loc !== 'undefined' && loc.peek) { loc.peek = false; saveLoc(); }
+  if (aberto) render();
+});
 window.addEventListener('online', () => conferirSinal(0));
 
 function connect() {
