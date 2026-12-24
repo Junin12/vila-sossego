@@ -8,31 +8,37 @@
       'Pizza|Lasanha', 'Coxinha|Kibe', 'Pastel|Esfiha', 'Hambúrguer|Cachorro-quente', 'Sorvete|Picolé', 'Brigadeiro|Beijinho', 'Pudim|Mousse', 'Panqueca|Crepe',
       'Macarrão|Nhoque', 'Sushi|Temaki', 'Bolo de cenoura|Bolo de chocolate', 'Churros|Sonho', 'Waffle|Panqueca americana', 'Torrada|Pão de alho', 'Bife|Picanha',
       'Salsicha|Linguiça', 'Presunto|Mortadela', 'Brownie|Cookie', 'Ketchup|Mostarda', 'Batata frita|Mandioca frita', 'Taco|Burrito', 'Donut|Rosquinha',
+      'Arroz|Feijão', 'Salada|Sopa', 'Pipoca|Amendoim', 'Strogonoff|Fricassê', 'Camarão|Lagosta', 'Omelete|Ovo frito', 'Mel|Geleia', 'Requeijão|Cream cheese',
     ],
     Animais: [
       'Cachorro|Lobo', 'Gato|Tigre', 'Leão|Onça', 'Jacaré|Crocodilo', 'Golfinho|Baleia', 'Tubarão|Orca', 'Sapo|Perereca', 'Coelho|Hamster',
       'Pato|Ganso', 'Galinha|Peru', 'Abelha|Vespa', 'Borboleta|Mariposa', 'Cavalo|Zebra', 'Camelo|Lhama', 'Coruja|Águia', 'Papagaio|Arara',
       'Macaco|Gorila', 'Cobra|Minhoca', 'Tartaruga|Jabuti', 'Formiga|Cupim', 'Mosquito|Mosca', 'Foca|Pinguim',
+      'Rato|Esquilo', 'Elefante|Rinoceronte', 'Girafa|Avestruz', 'Boi|Búfalo', 'Porco|Javali', 'Ovelha|Cabra', 'Aranha|Escorpião', 'Lagarto|Iguana', 'Polvo|Lula', 'Urso|Panda',
     ],
     Lugares: [
       'Praia|Piscina', 'Hospital|Farmácia', 'Escola|Faculdade', 'Shopping|Mercado', 'Cinema|Teatro', 'Padaria|Lanchonete', 'Estádio|Ginásio', 'Biblioteca|Livraria',
       'Zoológico|Aquário', 'Hotel|Pousada', 'Aeroporto|Rodoviária', 'Igreja|Catedral', 'Fazenda|Sítio', 'Museu|Galeria de arte', 'Montanha|Vulcão', 'Rio|Lago',
       'Floresta|Selva', 'Circo|Parque de diversões', 'Delegacia|Prisão', 'Academia|Clube', 'Restaurante|Pizzaria', 'Caverna|Túnel',
+      'Banco|Casa lotérica', 'Posto de gasolina|Oficina mecânica', 'Cemitério|Hospital', 'Parque|Praça', 'Deserto|Praia', 'Elevador|Escada rolante', 'Castelo|Mansão', 'Açougue|Peixaria',
     ],
     Profissões: [
       'Médico|Enfermeiro', 'Professor|Diretor', 'Bombeiro|Salva-vidas', 'Pedreiro|Mestre de obras', 'Cozinheiro|Confeiteiro', 'Motorista|Taxista', 'Advogado|Juiz', 'Dentista|Ortodontista',
       'Piloto|Comissário de bordo', 'Padeiro|Pizzaiolo', 'Policial|Detetive', 'Cantor|DJ', 'Fotógrafo|Cineasta', 'Eletricista|Encanador', 'Garçom|Bartender', 'Veterinário|Biólogo',
       'Arquiteto|Engenheiro', 'Mecânico|Borracheiro', 'Cabeleireiro|Barbeiro', 'Jornalista|Apresentador', 'Ator|Dublador', 'Carteiro|Entregador',
+      'Psicólogo|Psiquiatra', 'Costureira|Estilista', 'Porteiro|Segurança', 'Astronauta|Astrônomo', 'Pescador|Marinheiro', 'Palhaço|Mágico', 'Fisioterapeuta|Personal trainer', 'Escritor|Poeta', 'Faxineira|Lavadeira',
     ],
     Objetos: [
       'Guarda-chuva|Guarda-sol', 'Geladeira|Freezer', 'Óculos|Lupa', 'Violão|Guitarra', 'Chave|Cadeado', 'Relógio|Despertador', 'Mochila|Bolsa', 'Travesseiro|Almofada',
       'Tesoura|Faca', 'Ventilador|Ar-condicionado', 'Escada|Banquinho', 'Lanterna|Vela', 'Panela|Frigideira', 'Cadeira|Banco', 'Martelo|Marreta', 'Caneta|Lápis',
       'Celular|Telefone fixo', 'Notebook|Tablet', 'Tênis|Chinelo', 'Boné|Chapéu', 'Garfo|Colher', 'Copo|Caneca',
+      'Espelho|Janela', 'Controle remoto|Mouse', 'Vassoura|Rodo', 'Agulha|Alfinete', 'Carteira|Porta-moedas', 'Escova de dentes|Escova de cabelo', 'Livro|Revista', 'Sabonete|Xampu', 'Bola|Balão',
     ],
     Esportes: [
       'Futebol|Futsal', 'Vôlei|Vôlei de praia', 'Natação|Polo aquático', 'Basquete|Handebol', 'Surfe|Bodyboard', 'Judô|Jiu-jitsu', 'Tênis|Badminton', 'Ciclismo|Mountain bike',
       'Boxe|MMA', 'Skate|Patins', 'Corrida|Caminhada', 'Golfe|Minigolfe', 'Esqui|Snowboard', 'Karatê|Taekwondo', 'Sinuca|Boliche', 'Remo|Canoagem',
       'Escalada|Rapel', 'Yoga|Pilates', 'Musculação|Crossfit', 'Fórmula 1|Kart', 'Rúgbi|Futebol americano', 'Tênis de mesa|Padel',
+      'Salto em altura|Salto em distância', 'Hipismo|Rodeio', 'Esgrima|Arco e flecha', 'Paraquedismo|Asa-delta', 'Patinação no gelo|Hóquei no gelo', 'Beisebol|Críquete', 'Maratona|Triatlo', 'Mergulho|Pesca',
     ],
     Futebol: [
       'Pênalti|Falta', 'Cartão amarelo|Cartão vermelho', 'Goleiro|Zagueiro', 'Escanteio|Lateral', 'Copa do Mundo|Copa América', 'Libertadores|Champions League', 'Pelé|Maradona', 'Neymar|Vinícius Júnior',
@@ -58,6 +64,7 @@
       'Story|Reels', 'Meme|Figurinha', 'Selfie|Foto de perfil', 'Live|Podcast', 'Curtida|Comentário', 'Seguidor|Fã', 'Wi-Fi|Bluetooth', 'Download|Upload',
       'Vírus|Bug', 'Hacker|Golpista', 'Fake news|Corrente de oração', 'Emoji|GIF', 'Influencer|Youtuber', 'Pix|QR code', 'Spoiler|Trailer', 'Minecraft|Roblox',
       'Free Fire|Fortnite', 'Orkut|MSN', 'Discord|Twitch', 'ChatGPT|Robô', 'Senha|Captcha', 'Print|Tela compartilhada',
+      'Grupo da família|Grupo do trabalho', 'Áudio|Chamada de vídeo', 'Hashtag|Arroba', 'Trend|Desafio', 'Bloquear|Deixar de seguir', 'Notificação|Alarme',
     ],
     'Filmes e séries': [
       'Titanic|Náufrago', 'Star Wars|Star Trek', 'Harry Potter|O Senhor dos Anéis', 'Jurassic Park|King Kong', 'Matrix|A Origem', 'O Rei Leão|Mogli', 'Toy Story|Monstros S.A.', 'Frozen|Enrolados',
@@ -78,26 +85,31 @@
       'Café|Chá', 'Cerveja|Chope', 'Vinho tinto|Vinho branco', 'Espumante|Champanhe', 'Vodca|Gim', 'Tequila|Rum', 'Mojito|Caipirinha', 'Suco de uva|Suco de maracujá',
       'Leite|Achocolatado', 'Água mineral|Água com gás', 'Energético|Isotônico', 'Cappuccino|Latte', 'Chá gelado|Chá mate', 'Quentão|Vinho quente', 'Refrigerante|Guaraná natural', 'Uísque|Conhaque',
       'Smoothie|Milkshake', 'Chocolate quente|Café com leite', 'Piña colada|Batida de coco', 'Suco de laranja|Suco de tangerina', 'Saquê|Licor', 'Margarita|Daiquiri',
+      'Limonada|Suco de abacaxi', 'Água de coco|Caldo de cana', 'Café expresso|Café coado', 'Vitamina de banana|Iogurte', 'Sidra|Espumante', 'Refrigerante de limão|Soda',
     ],
     'Países e cidades': [
       'Brasil|Portugal', 'Argentina|Uruguai', 'Estados Unidos|Canadá', 'França|Itália', 'Espanha|México', 'Alemanha|Áustria', 'Inglaterra|Irlanda', 'Japão|China',
       'Coreia do Sul|Tailândia', 'Egito|Marrocos', 'Austrália|Nova Zelândia', 'Paris|Londres', 'Roma|Veneza', 'Nova York|Las Vegas', 'Tóquio|Seul', 'Rio de Janeiro|Salvador',
       'Recife|Fortaleza', 'Gramado|Campos do Jordão', 'Florianópolis|Balneário Camboriú', 'Lisboa|Madri', 'Dubai|Catar', 'Brasília|Goiânia',
+      'Grécia|Turquia', 'Peru|Bolívia', 'Chile|Colômbia', 'Índia|Paquistão', 'Rússia|Polônia', 'São Paulo|Belo Horizonte', 'Curitiba|Porto Alegre', 'Suíça|Suécia', 'Miami|Orlando',
     ],
     Escola: [
       'Prova|Simulado', 'Lousa|Quadro de avisos', 'Giz|Apagador', 'Recreio|Intervalo', 'Merenda|Cantina', 'Diretor|Coordenador', 'Boletim|Caderneta', 'Recuperação|Reprovação',
       'Vestibular|Enem', 'Matemática|Física', 'História|Geografia', 'Português|Inglês', 'Biologia|Química', 'Caderno|Fichário', 'Lápis de cor|Giz de cera', 'Régua|Esquadro',
       'Compasso|Transferidor', 'Formatura|Diploma', 'Excursão|Gincana', 'Dever de casa|Trabalho em grupo', 'Nerd|Bagunceiro', 'Fundão|Primeira fila',
+      'Mochila|Lancheira', 'Borracha|Corretivo', 'Nota dez|Nota vermelha', 'Professor|Inspetor', 'Dicionário|Livro didático', 'Férias|Feriado', 'Atraso|Falta', 'Filosofia|Sociologia',
     ],
     'Corpo humano': [
       'Olho|Pálpebra', 'Nariz|Boca', 'Orelha|Tímpano', 'Mão|Pé', 'Dedo|Unha', 'Joelho|Cotovelo', 'Ombro|Quadril', 'Coração|Pulmão',
       'Fígado|Rim', 'Estômago|Intestino', 'Cérebro|Coluna', 'Veia|Artéria', 'Osso|Músculo', 'Cabelo|Barba', 'Bigode|Sobrancelha', 'Dente|Gengiva',
       'Espirro|Tosse', 'Soluço|Arroto', 'Bocejo|Ronco', 'Suor|Lágrima', 'Sarda|Pinta', 'Calcanhar|Tornozelo',
+      'Bochecha|Queixo', 'Braço|Perna', 'Pescoço|Nuca', 'Barriga|Umbigo', 'Costas|Peito', 'Resfriado|Alergia', 'Cãibra|Torcicolo', 'Trança|Rabo de cavalo', 'Ruga|Cicatriz',
     ],
     'Coisas de casa': [
       'Campainha|Interfone', 'Porta|Janela', 'Maçaneta|Fechadura', 'Telhado|Teto', 'Pia|Tanque', 'Banheira|Box do banheiro', 'Sala de estar|Sala de jantar', 'Portão|Muro',
       'Jardim|Horta', 'Poltrona|Pufe', 'Guarda-roupa|Cômoda', 'Beliche|Berço', 'Edredom|Cobertor', 'Tapete|Capacho', 'Cortina|Persiana', 'Abajur|Lustre',
       'Forno|Air fryer', 'Bule|Jarra', 'Taça|Caneca', 'Detergente|Desinfetante', 'Sabão em pó|Amaciante', 'Lareira|Aquecedor',
+      'Geladeira|Freezer', 'Fogão|Micro-ondas', 'Vassoura|Aspirador de pó', 'Toalha de banho|Roupão', 'Sofá|Cama', 'Garagem|Quintal', 'Espelho|Quadro', 'Lençol|Fronha',
     ],
     'Anos 90 e 2000': [
       'Fita VHS|DVD', 'Disquete|CD', 'Walkman|Discman', 'Orelhão|Telefone fixo', 'Nokia tijolão|Celular de flip', 'Lan house|Fliperama', 'Mega Drive|Super Nintendo', 'PlayStation 2|Nintendo 64',

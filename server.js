@@ -5,6 +5,8 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
+const crypto = require('crypto');
 const { createRooms, GameError } = require('./salas');
 const festa = require('./festa');
 const { criarNuvem, NuvemErro } = require('./nuvem');
@@ -48,8 +50,31 @@ function send(res, status, obj) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 
+// Endereço que não dá para ler ("/%", "//"): null, e o pedido leva 400. Sem isto a exceção derrubava o servidor e todas as salas.
+function lerEndereco(raw) {
+  try { const url = new URL(raw, 'http://localhost'); decodeURIComponent(url.pathname); return url; } catch { return null; }
+}
+
+// Arquivos das telas: guardados na memória já comprimidos. Com ETag, quem volta só baixa o que mudou.
+const estaticos = new Map();   // arquivo → { mtime, corpo, gz, etag }
+function arquivo(file, cb) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { cb(null); return; }
+    const guardado = estaticos.get(file);
+    if (guardado && guardado.mtime === st.mtimeMs) { cb(guardado); return; }
+    fs.readFile(file, (e, corpo) => {
+      if (e) { cb(null); return; }
+      const texto = !/\.png$/.test(file);
+      const novo = { mtime: st.mtimeMs, corpo, gz: texto ? zlib.gzipSync(corpo) : null, etag: `"${crypto.createHash('sha1').update(corpo).digest('base64url').slice(0, 20)}"` };
+      estaticos.set(file, novo);
+      cb(novo);
+    });
+  });
+}
+
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+  const url = lerEndereco(req.url);
+  if (!url) { res.writeHead(400); res.end('Endereço inválido'); return; }
   // O app do Intruso na Play Store carrega as telas de dentro do aparelho (origem appassets) e chama a API daqui.
   if (req.headers.origin === APP_ORIGIN && (url.pathname.startsWith('/intruso/api/') || url.pathname === '/healthz')) {
     res.setHeader('Access-Control-Allow-Origin', APP_ORIGIN);
@@ -94,10 +119,16 @@ const server = http.createServer((req, res) => {
   if (rel === '' || rel.endsWith('/')) rel += 'index.html';
   const file = path.join(PUBLIC, rel);
   if (file.startsWith(PUBLIC + path.sep) && MIME[path.extname(file)]) {
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); res.end('Não encontrado'); return; }
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
-      res.end(data);
+    arquivo(file, (a) => {
+      if (!a) { res.writeHead(404); res.end('Não encontrado'); return; }
+      const cab = { 'Content-Type': MIME[path.extname(file)], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ETag: a.etag, Vary: 'Accept-Encoding' };
+      // proxies (Render/Cloudflare) devolvem o ETag como fraco (W/"...")
+      if (String(req.headers['if-none-match'] || '').replace(/W\//g, '').split(/, */).includes(a.etag)) { res.writeHead(304, cab); res.end(); return; }
+      const gz = a.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+      if (gz) cab['Content-Encoding'] = 'gzip';
+      const corpo = gz ? a.gz : a.corpo;
+      res.writeHead(200, { ...cab, 'Content-Length': corpo.length });
+      res.end(corpo);
     });
     return;
   }

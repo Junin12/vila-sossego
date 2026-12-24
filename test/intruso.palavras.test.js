@@ -33,5 +33,16 @@ for (const name of Object.keys(cats)) {
   }
 }
 for (const name of Object.keys(PAIRS)) if (!cats[name]) { console.log(`PARES sem categoria: ${name}`); bad++; }
+// pergunta diferente: duas perguntas distintas, sem repetição, com respostas de exemplo que cabem no campo
+const Q = require('../public/intruso/perguntas.js');
+for (const [lang, lista] of Object.entries(Q)) {
+  const vistas = new Set();
+  for (const q of lista) {
+    if (!/\?$/.test(q.a) || !/\?$/.test(q.b) || norm(q.a) === norm(q.b)) { console.log(`PERGUNTA RUIM (${lang}): ${q.a}`); bad++; }
+    if (vistas.has(norm(q.a))) { console.log(`PERGUNTA REPETIDA (${lang}): ${q.a}`); bad++; }
+    vistas.add(norm(q.a));
+    if (q.r.length < 4 || q.r.some((r) => !r || r.length > 40)) { console.log(`RESPOSTAS RUINS (${lang}): ${q.a}`); bad++; }
+  }
+}
 console.log(bad ? `FALHOU (${bad})` : 'OK');
 process.exit(bad ? 1 : 0);

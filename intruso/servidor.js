@@ -13,11 +13,12 @@ const PRENDAS = require('../public/comum/prendas');
 const PERGUNTAS = require('../public/intruso/perguntas');
 const { mesmaPalavra, entrega, forma } = require('./texto');
 const DICAS_BOTS = require('./dicas-bots');
+const { temFeia, mascarar } = require('./filtro');
 const CLUE_LAPS = 2;       // quantas dicas cada jogador dá por rodada
 const SEC = Number(process.env.SEC_MS) || 1000;           // 1 "segundo" do jogo em ms (testes usam valor menor)
 const GUESS_SECS = 20;
 const TWO_IMPOSTORS_FROM = 7;
-const OPTIONS = { total: [5, 10, 20], clueSecs: [0, 10, 15, 20, 30, 45, 60], voteSecs: [0, 30, 45, 60, 90, 120],   // 0 = sem limite
+const OPTIONS = { total: [3, 5, 10, 20], clueSecs: [0, 10, 15, 20, 30, 45, 60], voteSecs: [0, 30, 45, 60, 90, 120],   // 0 = sem limite
   mode: [0, 1, 2], accomplice: [0, 1],   // mode 1 = palavra parecida, 2 = pergunta diferente; accomplice 1 = cúmplice ligado
   familia: [0, 1], draw: [0, 1], teams: [0, 1],   // Modo Família; dica desenhada; dois times
   branco: [0, 1],   // Sem-Palavra: com palavra parecida, mais um intruso que não recebe palavra nenhuma (a partir de BRANCO_FROM)
@@ -46,13 +47,19 @@ let nuvem = null;   // A Turma (nuvem.js): partidas contam no hall da fama
 const validPp = (v) => (typeof v === 'string' && /^[a-z0-9]{8}$/.test(v) ? v : null);
 const ACCOMPLICE_FROM = 6;
 const CUSTOM = 'Personalizada';
+const MISTURA = 'Mistura';   // várias categorias escolhidas pelo anfitrião
 const CUSTOM_MIN = 6;
 const CUSTOM_MAX = 60;
 const EMOJIS = ['🤔', '😂', '😱', '🔥', '👀', '👍'];
 const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 10;
 const MAX_ROOMS = 500;
+const CUTUCAR_MS = 8000;
+const EXTRA_SECS = 30, MAX_EXTRAS = 3;
+const CHAT_MAX = 5, CHAT_JANELA_MS = 8000;
+const MAX_TVS = 4;
 const LOBBY_GRACE_MS = 20000;
+const QUEDA_MS = Number(process.env.QUEDA_MS) || 12000;   // quem caiu (trocou de app, sinal ruim) segura a vez e a coroa por este tempo
 const INTRO_MS = Number(process.env.INTRO_MS) || 6000;   // tempo do placar no início de cada rodada
 const AVATAR_BASE = 12;                                   // livres para todos
 const AVATAR_TOTAL = 20;                                  // 8 exclusivos desbloqueados jogando (deve bater com public/avatars.js)
@@ -63,7 +70,14 @@ const rooms = new Map();
 // ---------- utilidades ----------
 const newId = () => crypto.randomBytes(8).toString('hex');
 const pick = (arr) => arr[crypto.randomInt(arr.length)];
-const clean = (s, max) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
+// tira caracteres invisíveis e de controle (nome "vazio", texto invertido) e corta sem partir emoji no meio
+// (o U+200D fica: é ele que monta emojis como 👩‍🚀)
+const clean = (s, max) => {
+  const t = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\s]+/g, ' ')
+    .replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\uffa0]/g, '').trim();
+  const c = t.slice(0, max);
+  return (/[\ud800-\udbff]$/.test(c) ? c.slice(0, -1) : c).trim().replace(/^\u200d+|\u200d+$/g, '');
+};
 const norm = (s) => clean(s, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 function shuffle(arr) {
@@ -102,30 +116,34 @@ function makePlayer(name, avatar) {
 
 function makeRoom(host) {
   return {
-    code: newCode(), hostId: host.id, players: [host], phase: 'lobby', category: 'Todas',
+    code: newCode(), hostId: host.id, players: [host], phase: 'lobby', category: 'Todas', mistura: [],
     settings: { total: 5, clueSecs: 30, voteSecs: 60, mode: 0, accomplice: 0, familia: 0, draw: 0, teams: 0, branco: 0, elim: 0, nenhum: 0, lista: 0, lang: 'pt' },
     matchRound: 0, customWords: [], kind: 'palavra', brancoId: null, out: [], lastOut: null, voltas: 0, laps: CLUE_LAPS, lapBase: 0, possible: null, botFalou: {},
-    tvs: new Set(), festa: null, prenda: null, next: null, botTimers: [], botKey: '', premium: 0, presenteDe: null,
+    tvs: new Set(), festa: null, prenda: null, next: null, coroaDe: null, pausa: null, historia: [], botTimers: [], botKey: '', premium: 0, presenteDe: null,
     usedWords: new Set(), wordCategory: null, word: null, altWord: null, impostorIds: [], accompliceId: null, roster: [], order: [], turn: 0,
     clues: [], votes: {}, guesses: {}, chat: [], reactions: [], reactSeq: 0, result: null, awards: null,
-    deadline: 0, timer: null, armKey: '', turnStart: 0, lastActive: Date.now(),
+    deadline: 0, timer: null, armKey: '', turnStart: 0, criadaEm: Date.now(), vistaEm: 0,
   };
 }
 
 const findPlayer = (room, pid) => room.players.find((p) => p.id === pid);
 const connected = (room) => room.players.filter((p) => p.res);   // humanos conectados
-const ativo = (p) => !!p && (p.bot || !!p.res);                   // joga agora (bot sempre)
+const caindo = (p) => !!p.caiu && Date.now() - p.caiu < QUEDA_MS;   // caiu agora há pouco: pode voltar
+const ativo = (p) => !!p && (p.bot || !!p.res || caindo(p));      // joga agora (bot sempre)
 const rosterOnline = (room) => room.roster.filter((id) => ativo(findPlayer(room, id)));
 const banco = (room) => WORDS_LANG[room.settings.lang] || WORDS;
 const pares = (room) => PAIRS_LANG[room.settings.lang] || PAIRS;
 const categorias = (room) => Object.keys(banco(room)).filter((c) => (!room.settings.familia || !FORA_FAMILIA.has(c)) && (room.premium > Date.now() || !PREMIUM_CATS.has(c)));
 const vivos = (room) => room.roster.filter((id) => !room.out.includes(id));
+const faltamVotar = (room) => rosterOnline(room).filter((id) => !room.out.includes(id) && !room.votes[id]).map((id) => findPlayer(room, id));
+const dicasBots = (room) => DICAS_BOTS.por(room.settings.lang);
 const pergunta = (room) => room.kind === 'pergunta';
+const misturaValida = (room) => room.mistura.filter((c) => categorias(room).includes(c));   // o Modo Família ou o fim do passe podem tirar alguma
 // "Todas" com bots na sala: sorteia entre as categorias que os bots conhecem (as dicas deles fazem sentido)
 function catsDaRodada(room) {
   const todas = categorias(room);
-  if (room.settings.lang !== 'pt' || !room.players.some((p) => p.bot)) return todas;
-  const conhecidas = todas.filter((c) => DICAS_BOTS.categorias.includes(c));
+  if (!room.players.some((p) => p.bot)) return todas;
+  const conhecidas = todas.filter((c) => dicasBots(room).categorias.includes(c));
   return conhecidas.length ? conhecidas : todas;
 }
 
@@ -141,7 +159,7 @@ function view(room, pid) {
   const disguised = isImp && !!room.altWord && pid !== room.brancoId && room.phase !== 'guess' && !reveal;
   const v = {
     code: room.code, you: pid, hostId: room.hostId, phase: room.phase,
-    categories: ['Todas', ...categorias(room), CUSTOM], category: room.category, tv: room.tvs.size > 0, teamsFrom: TEAMS_FROM,
+    categories: ['Todas', ...categorias(room), CUSTOM], category: room.category, mistura: room.mistura, tv: room.tvs.size > 0, teamsFrom: TEAMS_FROM,
     festa: festa && room.festa ? festa.resumo(festa.get(room.festa)) : null, prenda: room.prenda, next: room.next,
     premium: room.premium > Date.now() ? room.premium : 0, presenteDe: room.premium > Date.now() ? room.presenteDe : null, premiumCats: [...PREMIUM_CATS].filter((c) => banco(room)[c]),
     minPlayers: MIN_PLAYERS, laps: CLUE_LAPS, settings: room.settings, options: OPTIONS, emojis: EMOJIS,
@@ -152,9 +170,10 @@ function view(room, pid) {
       bot: !!p.bot, team: p.team == null ? null : p.team,
     })),
   };
+  v.pausada = !!room.pausa;
   v.leftMs = room.deadline ? Math.max(0, room.deadline - Date.now()) : 0;
   if (room.phase === 'lobby' && pid === room.hostId) v.customWords = room.customWords;   // só o anfitrião vê a lista
-  if (room.phase === 'final') { v.awards = room.awards; return v; }
+  if (room.phase === 'final') { v.awards = room.awards; v.chat = room.chat; v.reactions = room.reactions; v.historia = room.historia; return v; }
   if (!playing) return v;
   v.role = spectator ? 'spectator' : disguised ? 'crew' : isImp ? 'impostor' : isAcc ? 'accomplice' : 'crew';
   // "pode não ter intruso": ninguém sabe se a rodada tem 0 ou 1 (o número só aparece no resultado)
@@ -192,7 +211,6 @@ function push(player, data) {
 }
 
 function broadcast(room) {
-  room.lastActive = Date.now();
   for (const p of room.players) push(p, view(room, p.id));
   if (room.tvs.size) {   // telão: só o que é público
     const data = `data: ${JSON.stringify(view(room, null))}\n\n`;
@@ -227,15 +245,36 @@ function pickWord(room) {
     const word = pickFresh(room, CUSTOM, list);
     return { cat: CUSTOM, word, alt: similar ? pick(list.filter((w) => w !== word)) : null };
   }
-  const cat = room.category === 'Todas' ? pick(catsDaRodada(room)) : room.category;
+  const cat = room.category === 'Todas' ? pick(catsDaRodada(room)) : room.category === MISTURA ? pick(misturaValida(room).length ? misturaValida(room) : catsDaRodada(room)) : room.category;
   if (!similar) return { cat, word: pickFresh(room, cat, WORDS[cat]), alt: null };
   const pair = pickFresh(room, 'par:' + cat, PAIRS[cat]).split('|');
   const flip = crypto.randomInt(2);
   return { cat, word: pair[flip], alt: pair[1 - flip] };
 }
 
+// Sorteio justo: quem foi intruso agora há pouco tem menos chance de ser de novo, e quem está há muito tempo sem ser tem mais.
+// Continua sendo sorteio: ninguém fica impossível, para a mesa não deduzir por eliminação.
+const pesoIntruso = (p, n) => (p.seguidas >= 2 ? 0.15 : p.seguidas === 1 ? 0.5 : (p.semSer || 0) >= n ? 1.8 : 1);
+function sortearPapeis(room) {
+  const urna = room.roster.map((id) => ({ id, peso: pesoIntruso(findPlayer(room, id), room.roster.length) }));
+  const saida = [];
+  while (urna.length) {
+    let r = crypto.randomInt(1e6) / 1e6 * urna.reduce((t, x) => t + x.peso, 0);
+    let i = urna.findIndex((x) => (r -= x.peso) < 0);
+    if (i < 0) i = urna.length - 1;
+    saida.push(urna.splice(i, 1)[0].id);
+  }
+  return saida;
+}
+function anotarPapeis(room) {
+  for (const id of room.roster) {
+    const p = findPlayer(room, id);
+    if (room.impostorIds.includes(id)) { p.seguidas = (p.seguidas || 0) + 1; p.semSer = 0; } else { p.seguidas = 0; p.semSer = (p.semSer || 0) + 1; }
+  }
+}
+
 function startRound(room) {
-  room.players = room.players.filter((p) => ativo(p) || !p.waiting);
+  room.players = room.players.filter((p) => !p.saiu && (ativo(p) || !p.waiting));
   for (const p of room.players) p.waiting = false;
   room.roster = room.players.map((p) => p.id);
   const s = room.settings;
@@ -250,10 +289,11 @@ function startRound(room) {
   if (branco) k = 2;   // um com a palavra parecida + o Sem-Palavra
   const nenhum = !!s.nenhum && !s.elim && crypto.randomInt(5) === 0;
   if (nenhum) k = 0;
-  const drawn = shuffle(room.roster);
+  const drawn = sortearPapeis(room);
   room.impostorIds = drawn.slice(0, k);
   room.brancoId = branco && !nenhum ? room.impostorIds[1] : null;
   room.accompliceId = k && s.accomplice && room.roster.length >= ACCOMPLICE_FROM ? drawn[k] : null;
+  anotarPapeis(room);
   room.order = shuffle(room.roster);
   room.turn = 0;
   room.out = [];
@@ -291,6 +331,7 @@ function finish(room, reason, guess) {
     for (const t of Object.values(room.votes)) { const tp = findPlayer(room, t); if (tp) tp.stats.votesGot++; }
     room.result = { impostorWins: false, reason, guesses: {}, votes: { ...room.votes }, delta, accompliceId: null, out: room.out, last: room.matchRound >= room.settings.total };
     room.phase = 'result';
+    guardarRodada(room);
     return;
   }
   const impostorWins = reason !== 'caught';
@@ -312,6 +353,13 @@ function finish(room, reason, guess) {
   }
   room.result = { impostorWins, reason, guesses: { ...room.guesses }, acertos: reason === 'guessed' ? room.acertos || [] : [], votes: { ...room.votes }, delta, accompliceId: room.accompliceId, out: room.out, last: room.matchRound >= room.settings.total };
   room.phase = 'result';
+  guardarRodada(room);
+}
+
+// resumo da partida (placar final): nomes copiados, porque alguém pode ter saído
+function guardarRodada(room) {
+  room.historia.push({ n: room.matchRound, palavra: room.word, intruso: room.impostorIds.length ? room.altWord : null, pergunta: pergunta(room),
+    intrusos: room.impostorIds.map((id) => { const p = findPlayer(room, id); return p ? p.name : '?'; }), fim: room.result.reason, venceu: room.result.impostorWins });
 }
 
 function tally(room) {
@@ -405,7 +453,11 @@ function arm(room) {
   else if (room.phase === 'clues') ms = room.settings.clueSecs * SEC;
   else if (room.phase === 'vote') ms = room.settings.voteSecs * SEC;
   else if (room.phase === 'guess') ms = GUESS_SECS * SEC;
-  if (!ms) return;
+  if (ms) marcar(room, ms);
+}
+
+function marcar(room, ms) {
+  clearTimeout(room.timer);
   const dl = Date.now() + ms;
   room.deadline = dl;
   room.timer = setTimeout(() => {
@@ -425,9 +477,27 @@ function timeout(room) {
   else if (room.phase === 'guess') finish(room, 'caught');
 }
 
+// Pausa: guarda quanto faltava no relógio e segura os bots.
+const FASES_DE_JOGO = ['intro', 'clues', 'vote', 'guess'];
+function pausar(room) {
+  room.pausa = { falta: room.deadline ? Math.max(1, room.deadline - Date.now()) : 0, em: Date.now() };
+  clearTimeout(room.timer);
+  room.deadline = 0;
+  for (const t of room.botTimers) clearTimeout(t);
+  room.botTimers = [];
+  room.botKey = '';
+}
+function continuar(room) {
+  const { falta, em } = room.pausa;
+  room.pausa = null;
+  room.turnStart += Date.now() - em;   // o tempo parado não conta na "dica mais rápida"
+  if (falta) marcar(room, falta);
+}
+
 const volta = (room) => room.lapBase + Math.floor(room.turn / room.order.length) + 1;
 
 function settle(room) {
+  if (room.pausa) return;   // pausada: nada anda até o anfitrião continuar
   advance(room);
   arm(room);
   bots(room);
@@ -452,13 +522,22 @@ function botClue(room, p) {
   const dada = (d) => room.clues.some((c) => forma(c.text) === forma(d));
   // dica ligada à própria palavra (turma, ou intruso da palavra parecida); intruso sem palavra: dica vaga da categoria
   // (quando as ligadas acabam, a turma também passa para as vagas)
-  const vagas = DICAS_BOTS.VAGAS[room.wordCategory] || [];
+  const vagas = dicasBots(room).VAGAS[room.wordCategory] || [];
   const ok = (d) => !dada(d) && !entrega(d, room.word, todas) && !entrega(d, own || '', todas);
-  const ligadas = (own ? DICAS_BOTS.ligadas(own) : []).filter(ok);
-  const boas = ligadas.length ? ligadas : (own && !DICAS_BOTS.ligadas(own).length ? [] : vagas.filter(ok));
+  const ligadas = (own ? dicasBots(room).ligadas(own) : []).filter(ok);
+  const boas = ligadas.length ? ligadas : (own && !dicasBots(room).ligadas(own).length ? [] : vagas.filter(ok));
   if (boas.length) return clean(pick(boas), 24);
   const lista = todas.filter((w) => !entrega(w, own || '', todas) && !entrega(w, room.word, todas) && !room.clues.some((c) => c.text === w));
   return clean(lista.length ? pick(lista) : 'hmm', 24);
+}
+// Palpite do bot intruso: a palavra que mais combina com as dicas da mesa (1 em 4 vezes chuta qualquer uma, para não ser infalível)
+function botPalpite(room) {
+  const lista = room.possible || listaDaRodada(room);
+  const dicas = new Set(room.clues.filter((c) => !c.draw && !SEM_DICA.has(c.text) && !room.impostorIds.includes(c.pid)).map((c) => forma(c.text)));
+  const nota = (w) => dicasBots(room).ligadas(w).filter((d) => dicas.has(forma(d))).length;
+  const top = Math.max(0, ...lista.map(nota));
+  const boas = top && crypto.randomInt(4) ? lista.filter((w) => nota(w) === top) : lista;
+  return pick(boas.length ? boas : ['hmm']);
 }
 function botVote(room, p) {
   if (p.alvo && p.alvoKey === `${room.matchRound}|${room.voltas}`) return p.alvo;   // vota em quem acusou no chat
@@ -485,7 +564,7 @@ function desconfiado(room, p, others) {
   const chave = `${room.matchRound}|${room.voltas}|${p.id}`;
   if (p.descKey === chave) return p.desc;
   p.descKey = chave; p.desc = null;
-  const ligadas = new Set(DICAS_BOTS.ligadas(p.id === room.brancoId ? '' : room.word).map(forma));
+  const ligadas = new Set(dicasBots(room).ligadas(p.id === room.brancoId ? '' : room.word).map(forma));
   if (!ligadas.size || crypto.randomInt(2)) return null;
   const fora = (id) => room.clues.filter((c) => c.pid === id && !c.draw && !SEM_DICA.has(c.text) && !ligadas.has(forma(c.text))).length;
   const notas = others.map((id) => [id, fora(id)]).sort((a, b) => b[1] - a[1]);
@@ -597,7 +676,7 @@ function bots(room) {
   } else if (room.phase === 'guess') {
     for (const b of roster.filter((x) => room.impostorIds.includes(x.id))) {
       later(botMs(400, 600), () => botDiz(room, b, fala(falas(room).pego)));
-      later(botMs(2500, 3000), () => act(room, b, { type: 'guess', text: pick(room.possible || listaDaRodada(room)) || 'sei lá' }));
+      later(botMs(2500, 3000), () => act(room, b, { type: 'guess', text: botPalpite(room) }));
     }
   }
 }
@@ -607,14 +686,29 @@ function setSetting(room, key, value) {
   room.settings[key] = value;
 }
 
+const NA_PAUSA_NAO = new Set(['skip', 'trocarPalavra', 'skipTurn', 'endVote', 'maisTempo', 'clue', 'vote', 'guess']);
+const FASES_CHAT = ['vote', 'result', 'final'];
 function act(room, player, body) {
   const isHost = player.id === room.hostId;
+  if (room.pausa && NA_PAUSA_NAO.has(body.type)) fail('A partida está pausada.');
   switch (body.type) {
+    case 'pausar':
+      if (!isHost || !FASES_DE_JOGO.includes(room.phase)) fail('Só o anfitrião pausa, durante a rodada.');
+      if (room.pausa) continuar(room); else pausar(room);
+      break;
     case 'category': {
       if (room.phase !== 'lobby' || !isHost) fail('Só o anfitrião muda a categoria.');
       const c = clean(body.value, 30);
       if (c !== 'Todas' && c !== CUSTOM && !banco(room)[c]) fail('Categoria inválida.');
       if (PREMIUM_CATS.has(c) && !(room.premium > Date.now())) fail('🔒 Esse pacote vem com o Passe da Noite ou a Vila Completa.');
+      if (body.junto && c !== 'Todas' && c !== CUSTOM) {   // misturar: liga ou desliga esta categoria na mistura
+        const antes = room.category === MISTURA ? room.mistura : banco(room)[room.category] ? [room.category] : [];
+        const m = antes.includes(c) ? antes.filter((x) => x !== c) : [...antes, c];
+        room.mistura = m;
+        room.category = !m.length ? 'Todas' : m.length === 1 ? m[0] : MISTURA;
+        break;
+      }
+      room.mistura = [];
       room.category = c;
       break;
     }
@@ -637,7 +731,7 @@ function act(room, player, body) {
       if (LOBBY_ONLY.includes(key)) { if (room.phase !== 'lobby') fail('Esse ajuste só muda no lobby.'); }
       else if (room.phase !== 'lobby' && room.phase !== 'result') fail('Os tempos mudam no lobby ou entre as rodadas.');
       setSetting(room, key, body.value);
-      if (key === 'lang' && room.category !== CUSTOM) room.category = 'Todas';   // as categorias mudam com o idioma
+      if (key === 'lang' && room.category !== CUSTOM) { room.category = 'Todas'; room.mistura = []; }   // as categorias mudam com o idioma
       break;
     }
     case 'avatar': {
@@ -677,7 +771,20 @@ function act(room, player, body) {
       const k = findPlayer(room, body.id);
       if (!k || k === player) fail('Jogador inválido.');
       room.players = room.players.filter((p) => p !== k);
-      if (k.res) { k.res.end(); k.res = null; }
+      if (k.res) { k.res.write('event: tirado\ndata: 1\n\n'); k.res.end(); k.res = null; }
+      break;
+    }
+    case 'sair': {   // saiu de propósito: a vaga some na hora (no meio da rodada, só a vez é pulada até ela acabar)
+      const emJogo = !['lobby', 'final'].includes(room.phase) && room.roster.includes(player.id);
+      const res = player.res;
+      player.res = null; player.caiu = 0;
+      clearTimeout(player.timer); clearTimeout(player.queda);
+      if (res) res.end();
+      if (!emJogo) { removePlayer(room, player); return null; }
+      player.saiu = true;
+      if (!connected(room).length) { fechar(room); return null; }
+      if (isHost) room.hostId = connected(room)[0].id;
+      if (room.coroaDe === player.id) room.coroaDe = null;
       break;
     }
     case 'festa': {
@@ -723,11 +830,13 @@ function act(room, player, body) {
       if (room.category === CUSTOM && room.customWords.length < CUSTOM_MIN) fail(`A lista personalizada precisa de pelo menos ${CUSTOM_MIN} palavras.`);
       if (room.settings.teams && room.players.length < TEAMS_FROM) fail(`Times precisam de pelo menos ${TEAMS_FROM} jogadores.`);
       room.matchRound = 0;
+      room.historia = [];
       room.prenda = null;
       room.next = null;
       for (const p of room.players) { p.score = 0; p.stats = blankStats(); p.team = null; }
       if (room.settings.teams) shuffle(room.players).forEach((p, i) => { p.team = i % 2; });
-      if (room.category !== CUSTOM && room.category !== 'Todas' && !categorias(room).includes(room.category)) room.category = 'Todas';
+      if (room.category === MISTURA) { if (!misturaValida(room).length) room.category = 'Todas'; }
+      else if (room.category !== CUSTOM && room.category !== 'Todas' && !categorias(room).includes(room.category)) room.category = 'Todas';
       startRound(room);
       break;
     case 'skip':
@@ -738,6 +847,37 @@ function act(room, player, body) {
       if (room.phase !== 'clues' || !isHost) fail('Só o anfitrião pula a vez de alguém.');
       room.clues.push({ pid: room.order[room.turn % room.order.length], text: '⏭', round: volta(room) });
       room.turn++;
+      break;
+    }
+    case 'trocarPalavra': {   // alguém não conhece a palavra: sorteia tudo de novo, sem gastar a rodada
+      if (!isHost || room.phase !== 'clues') fail('Só o anfitrião troca a palavra, antes da primeira dica.');
+      if (room.clues.some((c) => !SEM_DICA.has(c.text)) || room.voltas) fail('Já saiu dica: agora é ir até o fim.');
+      room.matchRound--;
+      startRound(room);
+      room.armKey = ''; room.botKey = '';
+      break;
+    }
+    case 'cutucar': {   // chama quem ainda não votou (vibra e toca no celular da pessoa)
+      if (room.phase !== 'vote' || player.waiting) fail('Só dá para cutucar durante a votação.');
+      if (Date.now() - (room.cutucou || 0) < CUTUCAR_MS) fail('Já cutucaram agora há pouco.');
+      room.cutucou = Date.now();
+      for (const p of faltamVotar(room)) if (p !== player && p.res) p.res.write('event: cutucar\ndata: 1\n\n');
+      return null;
+    }
+    case 'coroa': {   // passa o comando da sala para outra pessoa
+      const novo = findPlayer(room, body.id);
+      if (!isHost) fail('Só o anfitrião passa a coroa.');
+      if (!novo || novo === player || novo.bot || !novo.res) fail('Escolha alguém que esteja conectado.');
+      room.hostId = novo.id;
+      room.coroaDe = null;
+      break;
+    }
+    case 'maisTempo': {   // a conversa está boa: +30 s, até 3 vezes por vez/votação
+      if (!isHost || !['clues', 'vote'].includes(room.phase) || !room.deadline) fail('Só o anfitrião dá mais tempo, com o relógio andando.');
+      if (room.extraKey !== room.armKey) { room.extraKey = room.armKey; room.extras = 0; }
+      if (room.extras >= MAX_EXTRAS) fail('Já demos bastante tempo extra.');
+      room.extras++;
+      marcar(room, room.deadline - Date.now() + EXTRA_SECS * SEC);
       break;
     }
     case 'endVote':      // fecha a votação com os votos que já chegaram
@@ -774,7 +914,7 @@ function act(room, player, body) {
         room.turn++;
         break;
       }
-      const text = clean(body.text, pergunta(room) ? 40 : 24);
+      const text = mascarar(clean(body.text, pergunta(room) ? 40 : 24));
       if (!text) fail(pergunta(room) ? 'Escreva sua resposta.' : 'Escreva uma dica.');
       const own = room.impostorIds.includes(player.id) ? room.altWord : room.word;   // compara só com a palavra que a pessoa recebeu
       if (!pergunta(room) && own && entrega(text, own, listaDaRodada(room))) fail('Essa dica entrega a palavra!');
@@ -785,17 +925,25 @@ function act(room, player, body) {
       break;
     }
     case 'chat': {
-      if (room.phase !== 'vote') fail('O chat abre na votação.');
-      if (player.waiting) fail('Você entra na próxima rodada.');
-      const text = clean(body.text, 120);
+      // no palpite fica fechado: alguém poderia contar a palavra ao intruso
+      if (!FASES_CHAT.includes(room.phase)) fail('O chat abre na votação.');
+      if (player.waiting && room.phase === 'vote') fail('Você entra na próxima rodada.');
+      const text = mascarar(clean(body.text, 120));
       if (!text) fail('Mensagem vazia.');
+      // sem enxurrada: até 5 mensagens a cada 8 s, e não vale repetir a mesma em seguida
+      const agora = Date.now();
+      player.falas = (player.falas || []).filter((t) => agora - t < CHAT_JANELA_MS);
+      if (player.falas.length >= CHAT_MAX) fail('Calma! Espere um pouco para mandar outra mensagem.');
+      const ultima = room.chat[room.chat.length - 1];
+      if (ultima && ultima.pid === player.id && ultima.text === text) fail('Você já mandou essa mensagem.');
+      player.falas.push(agora);
       room.chat.push({ pid: player.id, text });
       if (room.chat.length > 60) room.chat.shift();
       if (!player.bot) botsRespondem(room, player, text);
       break;
     }
     case 'react': {
-      if (room.phase !== 'vote' && room.phase !== 'guess') fail('Reações só na votação.');
+      if (!FASES_CHAT.includes(room.phase) && room.phase !== 'guess') fail('Reações só na votação.');
       if (!EMOJIS.includes(body.emoji)) fail('Reação inválida.');
       if (Date.now() - player.lastReact < 350) break;
       player.lastReact = Date.now();
@@ -827,9 +975,18 @@ function act(room, player, body) {
   settle(room);
 }
 
+// encerra a sala: solta os relógios e as conexões
+function fechar(room) {
+  clearTimeout(room.timer);
+  for (const t of room.botTimers) clearTimeout(t);
+  for (const p of room.players) { clearTimeout(p.timer); clearTimeout(p.queda); if (p.res) { p.res.end(); p.res = null; } }
+  for (const r of room.tvs) r.end();
+  rooms.delete(room.code);
+}
+
 function removePlayer(room, player) {
   room.players = room.players.filter((p) => p !== player);
-  if (!room.players.some((p) => !p.bot)) { clearTimeout(room.timer); for (const t of room.botTimers) clearTimeout(t); for (const r of room.tvs) r.end(); rooms.delete(room.code); return; }
+  if (!room.players.some((p) => !p.bot)) { fechar(room); return; }
   if (room.hostId === player.id) room.hostId = (connected(room)[0] || room.players.find((p) => !p.bot)).id;
   broadcast(room);
 }
@@ -839,10 +996,17 @@ function onDisconnect(room, player) {
     player.timer = setTimeout(() => {
       if (!player.res && room.phase === 'lobby') removePlayer(room, player);   // se a partida já começou, o jogador fica
     }, LOBBY_GRACE_MS);
-  } else {
-    settle(room);
   }
-  if (room.hostId === player.id && connected(room).length) room.hostId = connected(room)[0].id;
+  // só passa a vez (e a coroa) se a pessoa não voltar em QUEDA_MS
+  player.caiu = Date.now();
+  clearTimeout(player.queda);
+  player.queda = setTimeout(() => {
+    if (player.res || rooms.get(room.code) !== room || !room.players.includes(player)) return;
+    player.caiu = 0;
+    if (room.phase !== 'lobby') settle(room);
+    if (room.hostId === player.id && connected(room).length) { room.coroaDe = room.coroaDe || player.id; room.hostId = connected(room)[0].id; }
+    broadcast(room);
+  }, QUEDA_MS);
   broadcast(room);
 }
 
@@ -857,6 +1021,7 @@ function lookup(code, pid) {
 function validName(room, raw) {
   const name = clean(raw, 14);
   if (!name) fail('Digite seu nome.');
+  if (temFeia(name)) fail('Escolha outro nome, sem palavrão.');
   if (room && room.players.some((p) => norm(p.name) === norm(name))) fail('Esse nome já está na sala.');
   return name;
 }
@@ -866,6 +1031,7 @@ async function handle(req, res, url, sub, readJson) {
   if (req.method === 'GET' && sub === '/tv') {   // telão
     const room = rooms.get(String(url.searchParams.get('code') || '').trim().toUpperCase());
     if (!room) fail('Sala não encontrada.');
+    if (room.tvs.size >= MAX_TVS) fail('Essa sala já tem telões demais.');
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 3000\n\n');
     room.tvs.add(res);
@@ -882,6 +1048,13 @@ async function handle(req, res, url, sub, readJson) {
     res.end(p.foto);
     return null;
   }
+  if (req.method === 'GET' && sub === '/sala') {   // a sala ainda existe? (tela de convite e reconexão)
+    const room = rooms.get(clean(url.searchParams.get('code'), 4).toUpperCase());
+    if (!room) fail('Sala não encontrada.');
+    const anf = findPlayer(room, room.hostId);
+    return { code: room.code, jogadores: room.players.length, max: MAX_PLAYERS, fase: room.phase, anfitriao: anf ? anf.name : '',
+      dentro: !!findPlayer(room, url.searchParams.get('pid')) };
+  }
   if (req.method === 'GET' && sub === '/events') {
     const { room, player } = lookup(url.searchParams.get('code'), url.searchParams.get('pid'));
     res.writeHead(200, {
@@ -889,9 +1062,14 @@ async function handle(req, res, url, sub, readJson) {
     });
     res.write('retry: 2000\n\n');
     clearTimeout(player.timer);
+    clearTimeout(player.queda);
+    player.caiu = 0; player.saiu = false;
+    if (room.coroaDe === player.id) { room.hostId = player.id; room.coroaDe = null; }   // o anfitrião que caiu volta como anfitrião
     if (player.res) player.res.end();           // substitui conexão antiga (ex.: aba duplicada)
     player.res = res;
-    const beat = setInterval(() => res.write(': ping\n\n'), 20000);
+    room.vistaEm = Date.now();
+    res.write('event: ping\ndata: 1\n\n');
+    const beat = setInterval(() => res.write('event: ping\ndata: 1\n\n'), 20000);   // o jogo percebe quando o sinal some
     req.on('close', () => {
       clearInterval(beat);
       if (player.res === res) { player.res = null; if (rooms.has(room.code)) onDisconnect(room, player); }
@@ -908,6 +1086,8 @@ async function handle(req, res, url, sub, readJson) {
     player.pp = validPp(body.pp);
     const room = makeRoom(player);
     if (!room.code) fail('Não foi possível criar a sala.');
+    // ajustes da última sala de quem criou (o celular lembra); valor desconhecido é ignorado
+    if (body.ajustes && typeof body.ajustes === 'object') for (const k of Object.keys(OPTIONS)) if (OPTIONS[k].includes(body.ajustes[k])) room.settings[k] = body.ajustes[k];
     rooms.set(room.code, room);
     return { code: room.code, pid: player.id };
   }
@@ -933,11 +1113,15 @@ async function handle(req, res, url, sub, readJson) {
 }
 
 // Remove salas abandonadas.
-setInterval(() => {
-  for (const [code, room] of rooms) {
-    if (!connected(room).length && Date.now() - room.lastActive > 30 * 60 * 1000) rooms.delete(code);
+// Conta desde a última vez que havia alguém conectado: bots jogando sozinhos não seguram a sala.
+const VAZIA_MS = 30 * 60 * 1000;
+function faxina(agora = Date.now()) {
+  for (const room of rooms.values()) {
+    if (connected(room).length) room.vistaEm = agora;
+    else if (agora - (room.vistaEm || room.criadaEm) > VAZIA_MS) fechar(room);
   }
-}, 5 * 60 * 1000).unref();
+}
+setInterval(faxina, 5 * 60 * 1000).unref();
 
 // Noite de Festa: no placar final, quem fez mais pontos (empate vale) vence a partida da noite
 function registrarFesta(room) {
@@ -962,4 +1146,4 @@ function abrir(host, festaId) {
   return { code: room.code, pid: player.id };
 }
 
-module.exports = { handle, rooms, abrir, ligarFesta: (f, n) => { festa = f; nuvem = n || null; } };
+module.exports = { botPalpite, handle, rooms, abrir, faxina, sortearPapeis, ligarFesta: (f, n) => { festa = f; nuvem = n || null; } };

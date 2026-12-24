@@ -35,6 +35,12 @@ const Profile = (() => {
     ['r50', 'Maratonista', 'Jogue 50 rodadas', (p) => p.rounds >= 50],
     ['lv5', 'Nível 5', 'Chegue ao nível 5', (p) => levelInfo(p.xp).level >= 5],
     ['lv10', 'Nível 10', 'Chegue ao nível 10', (p) => levelInfo(p.xp).level >= 10],
+    ['imp15', 'Agente duplo', 'Vença 15 vezes como intruso', (p) => p.impWins >= 15],
+    ['guess5', 'Leitor de mentes', 'Seja pego, mas acerte a palavra 5 vezes', (p) => p.wordGuesses >= 5],
+    ['match20', 'Da casa', 'Termine 20 partidas', (p) => p.matches >= 20],
+    ['r200', 'Incansável', 'Jogue 200 rodadas', (p) => p.rounds >= 200],
+    ['dias7', 'Freguês', 'Jogue em 7 dias diferentes', (p) => p.days >= 7],
+    ['daily10', 'Relógio suíço', 'Complete 10 desafios diários', (p) => p.dailyDone >= 10],
     ['daily3', 'Disciplinado', 'Complete 3 desafios diários', (p) => p.dailyDone >= 3],
   ];
   ACH.forEach((a, i) => { ACH[i] = { id: a[0], name: a[1], desc: a[2], test: a[3] }; });
@@ -58,6 +64,9 @@ const Profile = (() => {
     { id: 'imp1', text: 'Vença uma rodada como intruso', goal: 1, on: (e) => (e.won && e.wasImp ? 1 : 0), ev: 'round' },
     { id: 'vote2', text: 'Acerte 2 votos no intruso', goal: 2, on: (e) => (e.votedRight ? 1 : 0), ev: 'round' },
     { id: 'match1', text: 'Termine uma partida', goal: 1, on: () => 1, ev: 'match' },
+    { id: 'play6', text: 'Jogue 6 rodadas', goal: 6, on: () => 1, ev: 'round' },
+    { id: 'win3', text: 'Vença 3 rodadas', goal: 3, on: (e) => (e.won ? 1 : 0), ev: 'round' },
+    { id: 'champ1', text: 'Vença uma partida completa', goal: 1, on: (e) => (e.champion ? 1 : 0), ev: 'match' },
     { id: 'crew3', text: 'Vença 3 rodadas na tripulação', goal: 3, on: (e) => (e.won && !e.wasImp ? 1 : 0), ev: 'round' },
   ];
 

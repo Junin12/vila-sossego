@@ -20,6 +20,7 @@ let toastTimer = null;
 let deadlineAt = 0, deadlineTotal = 0, tkey = '';
 let rv = null;             // sequência de revelação do resultado
 let roundGain = null, matchGain = null;
+const mudos = new Set();   // quem eu silenciei (só neste aparelho, até sair da sala)
 let showTv = false, prendaSeen = 0, indo = false;
 const grande = () => ls.get('vila-letra') === '1';
 document.documentElement.classList.toggle('grande', grande());
@@ -198,33 +199,70 @@ if (NO_APP) fetch(API.replace(/intruso\/$/, 'healthz'), { cache: 'no-store' }).c
 
 const act = (type, extra) => api('api/act', { code: session.code, pid: session.pid, type, ...extra }).catch(() => {});
 
+// Conexão muda: no celular a conexão pode morrer sem avisar (tela bloqueada, troca de Wi-Fi para 4G). O servidor manda sinal a cada 20 s.
+let ultimoSinal = 0, vigiar = false;
+function conferirSinal(limite) {
+  if (!session || !es) return;
+  if (es.readyState === EventSource.CLOSED) { tentativas = 0; religar(); }
+  else if (vigiar && Date.now() - ultimoSinal > limite) { connEl.hidden = false; connect(); }
+}
+setInterval(() => { if (!document.hidden) conferirSinal(50000); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirSinal(22000); });
+// Saiu do jogo ou bloqueou a tela: o papel volta escondido (ninguém vê ao pegar o celular na mesa)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  const aberto = secretShown || (typeof loc !== 'undefined' && (loc.peek || loc.reverIdx != null));
+  secretShown = false;
+  if (typeof loc !== 'undefined' && aberto) { loc.peek = false; loc.reverIdx = null; saveLoc(); }
+  if (aberto) render();
+});
+window.addEventListener('online', () => conferirSinal(0));
+
 function connect() {
+  ultimoSinal = Date.now();
   if (es) es.close();
   TelaAcesa.ligar();
   FOTO_BASE = `${API}api/foto?code=${encodeURIComponent(session.code)}`;
   es = new EventSource(`${API}api/events?code=${encodeURIComponent(session.code)}&pid=${encodeURIComponent(session.pid)}`);
-  es.onopen = () => { connEl.hidden = true; };
+  es.onopen = () => { connEl.hidden = true; tentativas = 0; };
+  es.addEventListener('ping', () => { ultimoSinal = Date.now(); vigiar = true; });
+  es.addEventListener('cutucar', () => { Snd.turn(); toast('👉 Estão esperando o seu voto!', true); });
+  es.addEventListener('tirado', () => { leave(); toast('O anfitrião tirou você da sala.'); });
   es.onmessage = (e) => {
+    ultimoSinal = Date.now();
     const prev = state;
     state = JSON.parse(e.data);
     onState(prev, state);
     render();
   };
   es.onerror = () => {
-    if (es.readyState === EventSource.CLOSED) {   // o servidor recusou: a sala não existe mais
-      leave(); toast('Essa sala foi encerrada.');
-    } else {
-      connEl.hidden = false;
-    }
+    connEl.hidden = false;
+    if (es.readyState === EventSource.CLOSED) religar();   // o navegador desistiu: ou a sala acabou, ou o servidor está reiniciando
   };
+}
+
+// Só sai da sala quando o servidor diz que ela não existe mais. Erro passageiro (servidor acordando, sem sinal): tenta de novo, cada vez mais espaçado.
+let tentativas = 0, religarTimer = null;
+function religar() {
+  clearTimeout(religarTimer);
+  religarTimer = setTimeout(async () => {
+    if (!session) return;
+    const s = session;
+    let r = null, j = {};
+    try { r = await fetch(`${API}api/sala?code=${encodeURIComponent(s.code)}&pid=${encodeURIComponent(s.pid)}`, { cache: 'no-store' }); j = await r.json(); } catch { r = null; }
+    if (session !== s) return;
+    if (r && ((r.status === 404 && j.error) || (r.ok && !j.dentro))) { leave(); toast('Essa sala foi encerrada.'); return; }
+    if (r && r.ok) connect(); else religar();
+  }, Math.min(15000, 500 * 2 ** tentativas++));
 }
 
 function leave() {
   if (es) es.close();
+  clearTimeout(religarTimer); connEl.hidden = true;
   clearTimeout(rv && rv.timer); rv = null;
   TelaAcesa.desligar();
   ls.del('intruso-sessao');
-  session = null; state = null; tab = 'home';
+  session = null; state = null; tab = 'home'; convite = null; mudos.clear();
   history.replaceState(null, '', location.pathname);
   render();
 }
@@ -242,6 +280,7 @@ function onState(prev, s) {
     if (s.phase === 'result') startReveal(s);
     if (s.phase === 'final') onFinal(s);
   }
+  if (s.hostId === s.you && s.phase === 'lobby' && !s.festa) ls.set('intruso-ajustes', JSON.stringify(s.settings));
   // anfitrião com Passe da Noite / Vila Completa libera os pacotes premium para a sala
   if (s.hostId === s.you && Monet.premiumAte() - (s.premium || 0) > 60000) act('premium', { ate: Monet.premiumAte() });
   // prenda nova: todo mundo vê quem paga
@@ -260,7 +299,7 @@ function onState(prev, s) {
   }
   const k = `${s.matchRound}|${s.phase}|${s.turn}`;
   deadlineAt = s.leftMs ? Date.now() + s.leftMs : 0;
-  if (k !== tkey) { tkey = k; deadlineTotal = s.leftMs; }
+  if (k !== tkey) { tkey = k; deadlineTotal = s.leftMs; } else deadlineTotal = Math.max(deadlineTotal, s.leftMs);   // ganhou tempo extra
   if (isMyTurn(s) && !isMyTurn(prev)) { focusClue = true; Snd.turn(); }
   // reações novas (só as que chegaram agora)
   if (prev && s.reactions) {
@@ -278,6 +317,7 @@ function burst() {
 }
 
 function floatReaction(s, r) {
+  if (mudos.has(r.pid)) return;
   const p = s.players.find((x) => x.id === r.pid);
   const el = h('div', { class: 'floaty', style: `left:${8 + Math.random() * 76}%` }, h('span', {}, r.emoji), p ? av(p.avatar, 28) : null);
   document.getElementById('fx').append(el);
@@ -385,14 +425,15 @@ function timerBar(label) {
 let lastSec = -1;
 setInterval(() => {
   const t = document.querySelector('.tmr');
-  if (!t || !state) return;
+  if (!t) return;
   const end = Number(t.dataset.end), total = Number(t.dataset.total);
   const left = Math.max(0, end - Date.now());
   t.querySelector('i').style.width = (total ? Math.min(100, left / total * 100) : 0) + '%';
   const sec = Math.ceil(left / 1000);
   t.querySelector('b').textContent = sec;
   t.classList.toggle('hot', left <= 5000);
-  if (sec !== lastSec) { lastSec = sec; if (sec <= 3 && sec > 0 && (isMyTurn(state) || state.phase === 'vote')) Snd.low(); }
+  if (sec !== lastSec) { lastSec = sec; if (sec <= 3 && sec > 0 && (!state || isMyTurn(state) || state.phase === 'vote')) Snd.low(); }
+  if (!state && !left && !t.dataset.acabou) { t.dataset.acabou = '1'; locAcabou(); }
 }, 200);
 
 // ---------- peças de tela ----------
@@ -552,30 +593,78 @@ function homeScreen() {
   codeIn.value = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4);
   const logo = h('span', { class: 'mark', 'data-static': 'mark' });
   logo.innerHTML = MARK;
-  const li = Profile.levelInfo(prof.xp);
   return h('div', { class: 'screen home', 'data-screen': 'home' },
     h('div', { class: 'logo' }, logo, h('h1', {}, 'Intruso')),
     h('p', { class: 'lead' }, 'Todo mundo recebe a mesma palavra, menos um. Descubra quem está blefando.'),
-    h('button', { type: 'button', class: 'panel mini', 'data-act': 'profile', 'aria-label': 'Abrir meu perfil' },
-      av(myAvatar, 52), h('div', { class: 'grow' }, xpBar()), h('span', { class: 'chev' }, icon('user'))),
     h('section', { class: 'panel' },
-      h('h2', {}, 'Escolha seu personagem'),
-      avatarGrid('homeAvatar', myAvatar, new Set()),
-      h('p', { class: 'hint' }, 'Os com cadeado liberam jogando. Toque para ver como.'),
-      h('div', {}, h('label', { for: 'nome' }, 'Seu nome'), nameIn)),
-    dailyCard(),
-    accountRow(),
-    Cloud.enabled ? h('button', { class: 'btn', type: 'button', 'data-act': 'rank' }, 'Ranking global') : null,
+      h('div', { class: 'quem' }, h('button', { type: 'button', class: 'avtroca', 'data-act': 'togglePicker', 'aria-expanded': String(pickerOpen), 'aria-label': 'Trocar meu personagem' }, av(myAvatar, 64), h('span', { class: 'lockbadge' }, icon('edit'))),
+        h('div', { class: 'grow' }, h('label', { for: 'nome' }, 'Seu nome'), nameIn)),
+      pickerOpen ? h('div', { class: 'stack', 'data-key': 'grade' }, avatarGrid('homeAvatar', myAvatar, new Set()), h('p', { class: 'hint' }, 'Os com cadeado liberam jogando. Toque para ver como.')) : null),
     h('button', { class: 'btn primary', type: 'button', 'data-act': 'create' }, 'Criar sala'),
     h('form', { class: 'form-row', 'data-form': 'join' }, codeIn, h('button', { class: 'btn', type: 'submit' }, 'Entrar')),
     h('button', { class: 'btn', type: 'button', 'data-act': 'local' }, 'Jogar em 1 celular só'),
     h('p', { class: 'hint light' }, NO_APP ? 'Todo mundo na mesma roda: o celular passa de mão em mão. Funciona sem internet.' : 'Todo mundo na mesma roda: o celular passa de mão em mão.'),
+    h('button', { type: 'button', class: 'panel mini', 'data-act': 'profile', 'aria-label': 'Abrir meu perfil' },
+      av(myAvatar, 52), h('div', { class: 'grow' }, xpBar()), h('span', { class: 'chev' }, icon('user'))),
+    dailyCard(),
+    accountRow(),
+    Cloud.enabled ? h('button', { class: 'btn', type: 'button', 'data-act': 'rank' }, 'Ranking global') : null,
+    comoJogar(),
     appBanner(),
     I18N.lang === 'pt' ? VilaPass.panel() : null,   // a Vila só existe em português
     NO_APP || I18N.lang !== 'pt' ? null : h('a', { class: 'other', href: '../cara-de-pau/' }, h('span', { class: 'oe' }, '🤥'),
       h('span', {}, h('small', {}, 'Também na Vila Sossego'), h('b', {}, 'Cara de Pau')), h('span', { class: 'vp-go' }, '→')),
     NO_APP || I18N.lang !== 'pt' ? null : h('a', { class: 'other', href: '../ninguem-dorme/' }, h('span', { class: 'oe' }, '🌙'),
       h('span', {}, h('small', {}, 'Também na Vila Sossego'), h('b', {}, 'Ninguém Dorme')), h('span', { class: 'vp-go' }, '→')));
+}
+
+function comoJogar() {
+  const passos = ['Todo mundo recebe a mesma palavra secreta. O intruso não recebe: ele só sabe a categoria.',
+    'Na sua vez, dê uma dica de uma palavra. Clara demais, o intruso descobre. Vaga demais, desconfiam de você.',
+    'Depois de 2 voltas, conversem e votem em quem parece perdido.',
+    'Pegaram o intruso? Ele ainda tem uma chance de adivinhar a palavra e vencer.'];
+  return h('details', { class: 'panel flat kicks', 'data-key': 'como' }, h('summary', {}, 'Como jogar'),
+    h('ol', { class: 'hist' }, passos.map((p, i) => h('li', { 'data-key': 'cj' + i }, p))),
+    h('p', { class: 'hint' }, 'Pontos: a turma leva 1 cada quando pega o intruso. O intruso leva 2 quando escapa ou acerta a palavra.'));
+}
+
+// Chegou por um link de convite: só o que precisa para entrar, com a sala já preenchida
+const salaDoLink = () => (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+let convite = salaDoLink().length === 4 ? salaDoLink() : null;
+let infoSala = null;   // { anfitriao, jogadores, max, fase } | { erro }
+async function olharSala() {
+  const code = convite;
+  try {
+    const r = await fetch(`${API}api/sala?code=${encodeURIComponent(code)}`, { cache: 'no-store' });
+    const j = await r.json();
+    if (code !== convite) return;
+    infoSala = r.ok ? j : r.status === 404 ? { erro: true } : null;
+  } catch { infoSala = null; }   // sem resposta agora: a pessoa ainda pode tentar entrar
+  if (!state) render();
+}
+function infoSalaTxt() {
+  const i = infoSala;
+  if (!i) return null;
+  if (i.erro) return h('div', { class: 'panel note', role: 'status', 'data-key': 'info' }, h('b', {}, 'Essa sala não existe mais.'), h('p', {}, 'Peça um convite novo ou crie a sua sala.'));
+  return h('p', { class: 'sub', role: 'status', 'data-key': 'info' }, h('span', {}, `Sala de ${i.anfitriao} · ${i.jogadores} de ${i.max} jogadores.`),
+    i.jogadores >= i.max ? h('span', {}, ' A sala está cheia.') : i.fase !== 'lobby' && i.fase !== 'final' ? h('span', {}, ' A partida já começou: você entra na próxima rodada.') : null);
+}
+function conviteScreen() {
+  const nameIn = h('input', { id: 'nome', maxlength: 14, autocomplete: 'nickname', placeholder: 'Como te chamam?', enterkeyhint: 'go' });
+  nameIn.value = ls.get('intruso-nome') || '';
+  return h('div', { class: 'screen convite', 'data-screen': 'convite' },
+    h('div', { class: 'hero' }, h('p', { class: 'sub' }, 'Você foi convidado para a sala'),
+      h('div', { class: 'code', role: 'img', 'aria-label': 'Código ' + convite.split('').join(' ') }, convite.split('').map((c, i) => h('span', { 'data-key': 'c' + i }, c)))),
+    infoSalaTxt(),
+    h('form', { class: 'panel', 'data-form': 'convite', 'data-key': 'fconvite' },
+      h('div', { class: 'quem' }, h('button', { type: 'button', class: 'avtroca', 'data-act': 'togglePicker', 'aria-expanded': String(pickerOpen), 'aria-label': 'Trocar meu personagem' }, av(myAvatar, 64), h('span', { class: 'lockbadge' }, icon('edit'))),
+        h('div', { class: 'grow' }, h('label', { for: 'nome' }, 'Seu nome'), nameIn)),
+      pickerOpen ? avatarGrid('homeAvatar', myAvatar, new Set()) : null,
+      h('button', { class: 'btn primary', type: 'submit' }, 'Entrar na sala')),
+    h('p', { class: 'lead' }, 'Todo mundo recebe a mesma palavra, menos um. Descubra quem está blefando.'),
+    comoJogar(),
+    appBanner(),
+    h('button', { class: 'btn ghost', type: 'button', 'data-act': 'semConvite' }, 'Não quero entrar, ver a tela inicial'));
 }
 
 // No navegador de um Android: convite para abrir a sala no app (ou baixar). O link intent:// cai na loja se o app não estiver instalado.
@@ -656,10 +745,12 @@ function lobbyScreen() {
       h('div', { class: 'chips' }, catsVisiveis(s, host).map((c) => {
         const tranca = !(s.premium > Date.now()) && s.premiumCats.includes(c);
         return h('button', { type: 'button', class: `chip${tranca ? ' tranca' : ''}`, 'data-act': 'category', 'data-v': c,
-          'aria-pressed': String(c === s.category), disabled: !host, 'data-key': c }, tranca ? '🔒 ' : '', c);
+          'aria-pressed': String(c === s.category || (s.category === 'Mistura' && s.mistura.includes(c))), disabled: !host || (misturar && FORA_MISTURA.includes(c)), 'data-key': c }, tranca ? '🔒 ' : '', c);
       }),
       host ? h('button', { type: 'button', class: 'chip mais', 'data-act': 'toggleCats', 'aria-expanded': String(showCats), 'data-key': 'maiscat' },
         showCats ? 'Menos categorias' : `Ver todas (${s.categories.length + (s.premium > Date.now() ? 0 : s.premiumCats.length)})`) : null),
+      host ? h('button', { type: 'button', class: 'btn small', 'data-act': 'misturar', 'aria-pressed': String(misturar), 'data-key': 'misturar' }, misturar ? '✓ Pronto, misturar essas' : '🔀 Misturar categorias') : null,
+      host && misturar ? h('p', { class: 'hint' }, 'Toque em todas as categorias que quer na partida. Cada rodada sorteia uma delas.') : null,
       s.premium > Date.now() ? h('p', { class: 'hint' }, `✨ Sala premium${s.presenteDe ? `: presente de ${s.presenteDe} 🎁` : ''}. Pacotes extras liberados.`)
         : Monet.available ? h('div', { class: 'stack' },
           Monet.vende('passe_noite') ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'buy', 'data-id': 'passe_noite' }, `🎉 Passe da Noite (24h) · ${Monet.price('passe_noite')}`) : null,
@@ -667,6 +758,7 @@ function lobbyScreen() {
           : h('p', { class: 'hint' }, '🔒 Pacotes extras: no app, com o Passe da Noite ou presenteando a sala.'),
       s.category === CUSTOM_CAT ? customPanel() : null),
     h('section', { class: 'panel flat' }, h('h2', {}, 'Ajustes da partida'), settingsPanel(true)),
+    coroaPanel(),
     host
       ? h('div', { class: 'startbar' }, h('button', { class: 'btn primary', type: 'button', 'data-act': 'start', disabled: need > 0 || (s.category === CUSTOM_CAT && s.customCount < s.customMin) },
           need > 0 ? `Faltam ${need} ${need === 1 ? 'jogador' : 'jogadores'}`
@@ -675,15 +767,18 @@ function lobbyScreen() {
 }
 
 const CUSTOM_CAT = 'Personalizada';
+let misturar = false;   // tocar nas categorias soma em vez de trocar
+const FORA_MISTURA = ['Todas', CUSTOM_CAT];
 const CATS_CURTAS = 8;   // categorias mostradas com a lista recolhida
 
 // Sala de espera mais curta: o anfitrião vê as primeiras categorias (e a escolhida) até abrir "Ver todas"; os outros só a escolhida.
 function catsVisiveis(s, host) {
   const todas = [...s.categories, ...(s.premium > Date.now() ? [] : s.premiumCats)];
-  if (!host) return todas.filter((c) => c === s.category);
+  const escolhidas = s.category === 'Mistura' ? s.mistura : [s.category];
+  if (!host) return todas.filter((c) => escolhidas.includes(c));
   if (showCats) return todas;
   const curtas = todas.slice(0, CATS_CURTAS);
-  return curtas.includes(s.category) ? curtas : [...curtas, s.category];
+  return [...curtas, ...escolhidas.filter((c) => !curtas.includes(c) && todas.includes(c))];
 }
 
 // Lista de palavras da turma. Só o anfitrião vê e edita; os outros sabem só quantas são.
@@ -696,7 +791,8 @@ function customPanel() {
   return h('form', { class: 'panel flat', 'data-form': 'custom', 'data-key': 'custom' },
     h('label', { for: 'custom' }, 'Palavras da turma'),
     h('p', { class: 'hint' }, 'Separe por vírgula ou uma por linha: apelidos, piadas internas, coisas do trabalho. Os outros não veem a lista.'),
-    h('textarea', { id: 'custom', rows: 5, maxlength: 1600, placeholder: 'Ex.: Churrasco do Zé, Fusca azul, Reunião de segunda' }, (s.customWords || []).join(', ')),
+    h('textarea', { id: 'custom', rows: 5, maxlength: 1600, placeholder: 'Ex.: Churrasco do Zé, Fusca azul, Reunião de segunda' }, (s.customWords && s.customWords.length ? s.customWords.join(', ') : ls.get('intruso-lista') || '')),
+    !s.customCount && ls.get('intruso-lista') ? h('p', { class: 'hint', 'data-key': 'lembrada' }, 'Essa é a sua última lista. Toque em Salvar para usar de novo.') : null,
     count,
     h('button', { class: 'btn', type: 'submit' }, 'Salvar lista'));
 }
@@ -772,7 +868,9 @@ function padDesenho() {
   const c = h('canvas', { class: 'pad', width: 300, height: 300, 'data-static': 'pad', 'aria-label': 'Área de desenho' });
   return h('form', { class: 'panel', 'data-form': 'desenho', 'data-key': 'desenho' },
     h('label', {}, 'Rabisque sua dica (sem letras!)'), c,
-    h('div', { class: 'two' }, h('button', { class: 'btn', type: 'button', 'data-act': 'limparPad' }, 'Apagar'),
+    h('div', { class: 'acoes' }, h('button', { class: 'btn small', type: 'button', 'data-act': 'desfazerPad' }, '↩ Desfazer'),
+      h('button', { class: 'btn small', type: 'button', 'data-act': 'limparPad' }, 'Apagar tudo')),
+    h('div', {},
       h('button', { class: 'btn primary', type: 'submit' }, 'Enviar desenho', icon('send'))));
 }
 function ligarPad() {
@@ -784,18 +882,31 @@ function ligarPad() {
   x.lineWidth = 6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#17143F';
   const ponto = (e) => { const r = c.getBoundingClientRect(); return [Math.max(0, Math.min(99, Math.round((e.clientX - r.left) / r.width * 99))), Math.max(0, Math.min(99, Math.round((e.clientY - r.top) / r.height * 99)))]; };
   let des = false;
-  c.addEventListener('pointerdown', (e) => { des = true; c.setPointerCapture(e.pointerId); traco = [ponto(e)]; tracos.push(traco); });
+  c.addEventListener('pointerdown', (e) => { des = true; c.setPointerCapture(e.pointerId); traco = [ponto(e)]; tracos.push(traco); pintar(c); });
   c.addEventListener('pointermove', (e) => {
     if (!des) return;
     const p = ponto(e), u = traco[traco.length - 1];
     if (Math.abs(p[0] - u[0]) + Math.abs(p[1] - u[1]) < 2) return;
     traco.push(p);
-    x.beginPath(); x.moveTo(u[0] / 99 * c.width, u[1] / 99 * c.height); x.lineTo(p[0] / 99 * c.width, p[1] / 99 * c.height); x.stroke();
+    pintar(c);
   });
   const fim = () => { des = false; };
   c.addEventListener('pointerup', fim); c.addEventListener('pointercancel', fim);
 }
-const desenhoTexto = () => tracos.filter((t) => t.length > 1).map((t) => t.map((p) => p.join(',')).join(' ')).join('|').slice(0, 2500);
+function pintar(c) {
+  const x = c.getContext('2d'), em = (v) => v / 99 * c.width;
+  x.clearRect(0, 0, c.width, c.height);
+  for (const t of tracos) { x.beginPath(); x.moveTo(em(t[0][0]), em(t[0][1])); for (const p of t.length > 1 ? t.slice(1) : [t[0]]) x.lineTo(em(p[0]), em(p[1])); x.stroke(); }
+}
+// Vira texto. Toque sem arrastar é um ponto. Desenho comprido demais perde detalhe (um ponto sim, um não) em vez de perder o final.
+const DESENHO_MAX = 2500;
+function desenhoTexto() {
+  let ts = tracos.map((t) => (t.length > 1 ? t : [t[0], t[0]]));
+  const txt = () => ts.map((t) => t.map((p) => p.join(',')).join(' ')).join('|');
+  while (txt().length > DESENHO_MAX && ts.some((t) => t.length > 2)) ts = ts.map((t) => t.filter((_, i) => i % 2 === 0 || i === t.length - 1));
+  while (txt().length > DESENHO_MAX) ts.pop();
+  return txt();
+}
 
 function cluesScreen() {
   const s = state, n = s.order.length, idx = s.turn % n, cur = s.order[idx], mine = isMyTurn(s);
@@ -812,7 +923,10 @@ function cluesScreen() {
       mine ? (perg ? 'Sua vez de responder' : 'Sua vez de dar uma dica') : `Vez de ${P(cur).name}`,
       h('small', {}, laps > 1 ? `Volta ${volta} de ${laps} · ` : s.voltas ? 'Nova volta · ' : null, ipLabel(s.impostorCount)),
       timerBar('Tempo para a dica')),
-    isHost() && !mine ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'skipTurn', 'data-key': 'skipTurn' }, `⏭ Pular a vez de ${P(cur).name}`) : null,
+    isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(), pausarBtn(),
+      s.voltas || s.clues.some((c) => !['—', '⏰', '⏭'].includes(c.text)) ? null
+        : h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'trocarPalavra', 'data-key': 'troca' }, perg ? '🔄 Trocar a pergunta' : '🔄 Trocar a palavra'),
+      mine ? null : h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'skipTurn', 'data-key': 'skipTurn' }, `⏭ Pular a vez de ${P(cur).name}`)) : null,
     mine && s.settings.draw ? padDesenho() : mine ? h('form', { class: 'panel', 'data-form': 'clue' },
       h('div', {}, h('label', { for: 'dica' }, perg ? 'Sua resposta (curta)' : 'Sua dica (uma palavra)'),
         h('input', { id: 'dica', maxlength: perg ? 40 : 24, autocomplete: 'off', placeholder: perg ? 'Responda sem entregar a pergunta' : s.role === 'impostor' ? 'Disfarce bem' : 'Algo que lembre a palavra' })),
@@ -821,6 +935,36 @@ function cluesScreen() {
     s.clues.length ? h('div', { class: 'clues', 'data-raw': '' }, s.clues.map((c, i) =>
       h('div', { class: 'bub', 'data-key': 'b' + i }, av(P(c.pid).avatar, 40), h('div', { class: 'txt' }, h('small', {}, P(c.pid).name),
         c.draw ? rabisco(c.draw) : h('b', {}, c.text))))) : null);
+}
+
+const pausarBtn = () => (state.pausada === false ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'pausar', 'data-key': 'pausar' }, '⏸ Pausar') : null);
+const maisTempoBtn = () => (deadlineAt ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'maisTempo', 'data-key': 'maisTempo' }, '⏱ Mais 30 s') : null);
+
+function chatPanel(podeFalar) {
+  const s = state;
+  if (!s.chat) return null;
+  const outros = s.players.filter((p) => p.id !== s.you && (mudos.has(p.id) || s.chat.some((m) => m.pid === p.id)));
+  return h('section', { class: 'panel', 'data-key': 'chat' },
+    h('h2', {}, 'Conversa'),
+    h('div', { class: 'chat', 'aria-live': 'polite', 'data-raw': '' }, s.chat.filter((m) => !mudos.has(m.pid)).map((m, i) =>
+      h('div', { class: 'msg', 'data-key': 'm' + i }, av(P(m.pid).avatar, 26), h('p', {}, h('b', {}, P(m.pid).name + ' '), m.text)))),
+    podeFalar ? h('form', { class: 'form-row', 'data-form': 'chat' },
+      h('input', { id: 'msg', maxlength: 120, autocomplete: 'off', placeholder: 'Escreva algo', 'aria-label': 'Mensagem para o grupo' }),
+      h('button', { class: 'btn', type: 'submit', 'aria-label': 'Enviar mensagem' }, icon('send'))) : null,
+    outros.length ? h('details', { class: 'kicks', 'data-key': 'mudos' }, h('summary', {}, 'Silenciar alguém'),
+      h('p', { class: 'hint' }, 'Você deixa de ver as mensagens e reações da pessoa. Só vale neste celular, e ninguém é avisado.'),
+      h('div', { class: 'chips' }, outros.map((p) => h('button', { class: 'chip', type: 'button', 'data-act': 'mudo', 'data-id': p.id, 'data-key': 'mu' + p.id,
+        'aria-pressed': String(mudos.has(p.id)) }, h('span', { 'data-raw': '' }, `${mudos.has(p.id) ? '🔇' : '🔊'} ${p.name}`))))) : null);
+}
+
+// Quem a mesa está esperando
+function faltaVotar() {
+  const s = state, faltam = s.players.filter((p) => p.online && !p.waiting && !fora(p.id) && !s.voted.includes(p.id));
+  if (!s.voted.length || !faltam.length) return null;
+  const outros = faltam.some((p) => p.id !== s.you && !p.bot);
+  return h('div', { class: 'falta', 'data-key': 'falta' }, h('span', {}, 'Falta votar:'),
+    faltam.map((p) => h('span', { class: 'fmini', 'data-key': 'fv' + p.id, 'data-raw': '' }, av(p.avatar, 26), p.name)),
+    outros && s.role !== 'spectator' ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'cutucar' }, '👉 Cutucar') : null);
 }
 
 function voteScreen() {
@@ -842,15 +986,11 @@ function voteScreen() {
           h('span', { class: 'tick' }, icon('check')), av(p.avatar, 64), h('span', { class: 'nm' }, p.name), h('small', { 'data-raw': '' }, clueOf(p.id)))),
         s.maybeNone ? h('button', { type: 'button', class: 'vcard', 'data-act': 'vote', 'data-id': NINGUEM, 'aria-pressed': String(s.myVote === NINGUEM), 'data-key': NINGUEM },
           h('span', { class: 'tick' }, icon('check')), h('span', { class: 'ninguem', 'aria-hidden': 'true' }, '👻'), h('span', { class: 'nm' }, 'Ninguém'), h('small', {}, 'Não tem intruso!')) : null)),
-    isHost() && s.voted.length ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'endVote', 'data-key': 'endVote' }, 'Encerrar votação agora') : null,
+    faltaVotar(),
+    isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(), pausarBtn(),
+      s.voted.length ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'endVote', 'data-key': 'endVote' }, 'Encerrar votação agora') : null) : null,
     reactionBar(),
-    h('section', { class: 'panel' },
-      h('h2', {}, 'Conversa'),
-      h('div', { class: 'chat', 'aria-live': 'polite', 'data-raw': '' }, s.chat.map((m, i) =>
-        h('div', { class: 'msg', 'data-key': 'm' + i }, av(P(m.pid).avatar, 26), h('p', {}, h('b', {}, P(m.pid).name + ' '), m.text)))),
-      spec ? null : h('form', { class: 'form-row', 'data-form': 'chat' },
-        h('input', { id: 'msg', maxlength: 120, autocomplete: 'off', placeholder: 'Escreva algo', 'aria-label': 'Mensagem para o grupo' }),
-        h('button', { class: 'btn', type: 'submit', 'aria-label': 'Enviar mensagem' }, icon('send')))),
+    chatPanel(!spec),
     out ? null : roleCard());
 }
 
@@ -934,14 +1074,26 @@ function resultScreen() {
     votes.length ? h('section', { class: 'panel flat' }, h('h2', {}, 'Votos'),
       votes.map(([voter, target]) => h('div', { class: 'vrow', 'data-key': voter },
         av(P(voter).avatar, 30), h('b', {}, P(voter).name), 'votou em', av(P(target).avatar, 30), h('b', {}, P(target).name)))) : null,
+    dicasDaRodada(),
     gainPanel(roundGain, 'Seu progresso'),
     h('section', { class: 'panel' }, h('h2', {}, 'Placar'), scoreRows(r.delta)),
     isHost()
-      ? [h('button', { class: 'btn', type: 'button', 'data-act': 'toggleTimes', 'aria-expanded': String(showTimes) }, showTimes ? 'Fechar ajuste de tempos' : 'Ajustar tempos da próxima rodada'),
+      ? [h('button', { class: 'btn primary', type: 'button', 'data-act': 'next' }, r.last ? 'Ver resultado final' : `Próxima rodada (${s.matchRound + 1} de ${s.settings.total})`),
+        h('button', { class: 'btn', type: 'button', 'data-act': 'toggleTimes', 'aria-expanded': String(showTimes) }, showTimes ? 'Fechar ajuste de tempos' : 'Ajustar tempos da próxima rodada'),
         showTimes ? h('section', { class: 'panel flat' }, settingsPanel(false)) : null,
+        reactionBar(), chatPanel(true),
         kickPanel(),
-        h('button', { class: 'btn primary', type: 'button', 'data-act': 'next' }, r.last ? 'Ver resultado final' : `Próxima rodada (${s.matchRound + 1} de ${s.settings.total})`)]
-      : h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`));
+        coroaPanel()]
+      : [h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`), reactionBar(), chatPanel(true)]);
+}
+
+// Quem disse o quê: agora que o intruso apareceu, dá para rever as dicas dele
+function dicasDaRodada() {
+  const s = state, quem = [...new Set(s.clues.map((c) => c.pid))];
+  if (!quem.length) return null;
+  return h('details', { class: 'panel flat kicks', 'data-key': 'dicas' }, h('summary', {}, s.pergunta ? 'Rever as respostas' : 'Rever as dicas'),
+    quem.map((id) => h('div', { class: 'vrow' + (s.impostorIds.includes(id) ? ' era' : ''), 'data-key': 'd' + id, 'data-raw': '' }, av(P(id).avatar, 30), h('b', {}, P(id).name + (s.impostorIds.includes(id) ? ' 🕵️' : '')),
+      s.clues.filter((c) => c.pid === id).map((c) => (c.draw ? rabisco(c.draw) : h('span', { class: 'fact' }, c.text))))));
 }
 
 // Entre as rodadas o anfitrião pode tirar quem sumiu ou está atrapalhando
@@ -951,6 +1103,13 @@ function kickPanel() {
   return h('details', { class: 'panel flat kicks', 'data-key': 'kicks' }, h('summary', {}, 'Tirar alguém da sala'),
     h('div', { class: 'chips' }, outros.map((p) => h('button', { class: 'btn small', type: 'button', 'data-act': 'kick', 'data-id': p.id, 'data-key': 'k' + p.id,
       'aria-label': `Tirar ${p.name}` }, av(p.avatar, 24), ` ${p.name} ×`))));
+}
+
+function coroaPanel() {
+  const outros = state.players.filter((p) => p.id !== state.you && !p.bot && p.online);
+  if (!isHost() || !outros.length) return null;
+  return h('details', { class: 'panel flat kicks', 'data-key': 'coroa' }, h('summary', {}, 'Passar a coroa de anfitrião'),
+    h('div', { class: 'chips' }, outros.map((p) => h('button', { class: 'btn small', type: 'button', 'data-act': 'coroa', 'data-id': p.id, 'data-key': 'co' + p.id }, av(p.avatar, 24), h('span', { 'data-raw': '' }, p.name)))));
 }
 
 const AWARDS = [
@@ -995,6 +1154,17 @@ function festaNext() {
     h('p', { class: 'hint' }, 'A turma toda vai junto, com o mesmo nome. O placar da noite continua.'));
 }
 
+// Rodada por rodada: palavra, quem era o intruso e como acabou
+function historiaPanel() {
+  const hist = state.historia || [];
+  if (!hist.length) return null;
+  const FIM = { escaped: 'escapou', guessed: 'acertou a palavra', caught: 'foi pego', none: 'sem intruso, e a mesa percebeu', paranoia: 'sem intruso, paranoia geral' };
+  return h('details', { class: 'panel flat kicks', 'data-key': 'hist' }, h('summary', {}, 'Rodada por rodada'),
+    h('ol', { class: 'hist' }, hist.map((r) => h('li', { 'data-key': 'h' + r.n },
+      h('b', { 'data-raw': '' }, r.palavra + (r.intruso ? ` × ${r.intruso}` : '')),
+      h('small', {}, r.intrusos.length ? [h('span', { 'data-raw': '' }, `${r.venceu ? '🕵️' : '🎯'} ${r.intrusos.join(', ')}: `), h('span', {}, FIM[r.fim])] : ['👻 ', h('span', {}, FIM[r.fim])])))));
+}
+
 function awardList(s) {
   return AWARDS.filter(([k]) => s.awards && s.awards[k]).map(([k, label, emoji, fmt]) => ({ k, label, emoji, name: P(s.awards[k].pid).name, avatar: P(s.awards[k].pid).avatar, detail: fmt(s.awards[k].value) }));
 }
@@ -1023,18 +1193,29 @@ function finalScreen() {
         h('span', { class: 'aemoji' }, a.emoji), h('small', {}, a.label), av(a.avatar, 52), h('b', {}, a.name), h('small', {}, a.detail))))) : null,
     timesPanel(s),
     h('section', { class: 'panel' }, h('h2', {}, 'Classificação final'), scoreRows(null)),
+    isHost() ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'rematch' }, 'Nova partida')
+      : h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`),
+    historiaPanel(),
     festaPlacar(),
     prendaPanel(),
     festaNext(),
     gainPanel(matchGain, 'Seu progresso na partida'),
+    reactionBar(),
+    chatPanel(true),
     I18N.lang === 'pt' ? VilaPass.panel() : null,
     shopSection(),
     h('div', { class: 'two' },
       h('button', { class: 'btn wa', type: 'button', 'data-act': 'whatsapp' }, 'WhatsApp'),
       h('button', { class: 'btn', type: 'button', 'data-act': 'saveCard' }, 'Salvar imagem')),
-    window.Momentos && Momentos.pode() ? h('button', { class: 'btn', type: 'button', 'data-act': 'video' }, '🎬 Vídeo da noite') : null,
-    isHost() ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'rematch' }, 'Nova partida')
-      : h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`));
+    window.Momentos && Momentos.pode() ? h('button', { class: 'btn', type: 'button', 'data-act': 'video' }, '🎬 Vídeo da noite') : null);
+}
+
+// Partida pausada: aviso por cima da tela atual (o anfitrião continua por aqui)
+function pausaPanel() {
+  if (!state || !state.pausada) return null;
+  return h('section', { class: 'panel note pausa', role: 'status', 'data-key': 'pausa' }, h('h2', {}, '⏸️ Partida pausada'),
+    isHost() ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'pausar' }, 'Continuar')
+      : h('p', {}, 'O relógio está parado. O anfitrião continua quando todo mundo estiver pronto.'));
 }
 
 const SCREENS = { lobby: lobbyScreen, intro: introScreen, clues: cluesScreen, vote: voteScreen, guess: guessScreen, result: resultScreen, final: finalScreen };
@@ -1054,22 +1235,36 @@ function buildHeader() {
   return t;
 }
 
+// Título da aba: quem deixou o jogo em outra aba vê que é a vez dele
+function titulo() {
+  const s = state;
+  if (!s) return 'Intruso';
+  const chama = isMyTurn(s) ? '🔔 Sua vez!' : s.phase === 'vote' && s.role !== 'spectator' && !fora(s.you) && !s.voted.includes(s.you) ? '🗳️ Vote!' : null;
+  return I18N.tr(chama || 'Sala') + (chama ? '' : ` ${s.code}`) + ' · Intruso';
+}
+
 function render() {
+  document.title = titulo();
   morph(document.getElementById('top'), I18N.traduzir(buildHeader()));
   const next = I18N.traduzir(state ? SCREENS[state.phase]()
-    : (tab === 'profile' ? profileScreen() : tab === 'rank' ? rankScreen() : tab === 'local' ? localScreen() : homeScreen()));
+    : (tab === 'profile' ? profileScreen() : tab === 'rank' ? rankScreen() : tab === 'local' ? localScreen() : convite ? conviteScreen() : homeScreen()));
+  const pausa = pausaPanel();   // fora da tela do jogo: não atrapalha o campo que a pessoa está digitando
+  document.getElementById('aviso').replaceChildren(...(pausa ? [I18N.traduzir(pausa)] : []));
   const cur = view.firstElementChild;
   if (!cur || cur.getAttribute('data-screen') !== next.getAttribute('data-screen')) view.replaceChildren(next);
   else { syncAttrs(cur, next); morph(cur, next); }
 
   const chat = view.querySelector('.chat');
-  if (chat && state.chat.length !== lastChat) { chat.scrollTop = chat.scrollHeight; lastChat = state.chat.length; }
+  if (chat && state && state.chat && state.chat.length !== lastChat) { chat.scrollTop = chat.scrollHeight; lastChat = state.chat.length; }
   ligarPad();
   if (focusClue) {
     const inp = document.getElementById('dica');
     if (inp) { inp.focus(); focusClue = false; }
   }
 }
+
+// O celular do anfitrião lembra os ajustes da última sala
+const ajustesSalvos = () => { try { return JSON.parse(ls.get('intruso-ajustes')) || {}; } catch { return {}; } };
 
 // ---------- ações (eventos delegados: os elementos não guardam estado antigo) ----------
 async function enter(path, body) {
@@ -1083,7 +1278,6 @@ async function enter(path, body) {
     session = { code: r.code, pid: r.pid };
     ls.set('intruso-sessao', JSON.stringify(session));
     connect();
-    if (path === 'api/create' && I18N.lang !== 'pt') act('settings', { key: 'lang', value: I18N.lang });   // palavras no idioma de quem criou
   } catch { /* o aviso já foi mostrado */ }
 }
 
@@ -1102,7 +1296,7 @@ function shareLink() {
 async function saveCard() {
   const s = state;
   try {
-    const rows = rankingOf(s).map((r) => r.p);
+    const rows = rankingOf(s).map((r) => ({ ...r.p, rank: r.rank }));
     const blob = await Share.card({ rows, rounds: s.settings.total, link: NO_APP ? 'Intruso na Play Store' : baseUrl(), awards: awardList(s).map((a) => ({ label: a.label, name: a.name })) });
     if (Monet.available) {
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
@@ -1120,9 +1314,9 @@ const ACT = {
   homeAvatar: (el) => {
     const i = Number(el.dataset.i);
     if (!Profile.unlocked(prof, i)) { const u = Profile.UNLOCKS.find((x) => x.i === i); toast(`${AVATARS[i].name}: ${u.req} para liberar.`); return; }
-    myAvatar = i; ls.set('intruso-avatar', myAvatar); render();
+    myAvatar = i; pickerOpen = false; ls.set('intruso-avatar', myAvatar); render();
   },
-  create: () => enter('api/create', {}),
+  create: () => enter('api/create', { ajustes: { ...ajustesSalvos(), lang: I18N.lang } }),
   share: shareLink,
   copy: shareLink,
   toggleQR: () => { showQR = !showQR; render(); },
@@ -1132,16 +1326,23 @@ const ACT = {
     if (!Profile.unlocked(prof, i)) { const u = Profile.UNLOCKS.find((x) => x.i === i); toast(`${AVATARS[i].name}: ${u.req} para liberar.`); return; }
     pickerOpen = false; render(); act('avatar', { value: i });
   },
-  category: (el) => act('category', { value: el.dataset.v }),
+  category: (el) => act('category', { value: el.dataset.v, junto: misturar || undefined }),
+  misturar: () => { misturar = !misturar; if (misturar) showCats = true; render(); },
   setting: (el) => act('settings', { key: el.dataset.k, value: Number(el.dataset.v) }),
   toggleTimes: () => { showTimes = !showTimes; render(); },
   toggleCats: () => { showCats = !showCats; render(); },
   toggleMais: () => { showMais = !showMais; render(); },
   start: () => { Snd.unlock(); act('start'); },
   skip: () => act('skip'),
+  pausar: () => act('pausar'),
+  cutucar: () => act('cutucar').then((r) => { if (r) toast('Cutucada enviada!', true); }),
+  coroa: (el) => { const n = P(el.dataset.id).name; act('coroa', { id: el.dataset.id }).then((r) => { if (r) toast(`${n} agora é o anfitrião.`, true); }); },
+  trocarPalavra: () => act('trocarPalavra').then((r) => { if (r) toast('Sorteando de novo: palavra e intruso novos.', true); }),
+  maisTempo: () => act('maisTempo'),
   skipTurn: () => act('skipTurn'),
   endVote: () => act('endVote'),
   addBot: () => act('addBot'),
+  mudo: (el) => { const id = el.dataset.id; if (!mudos.delete(id)) mudos.add(id); render(); },
   presentear: () => Monet.rewarded(() => { act('presente'); toast('🎁 Você presenteou a sala! Pacotes liberados por 3 horas.', true); },
     () => toast('Sem anúncio agora. Tente de novo em instantes.')),
   video: () => {
@@ -1157,12 +1358,17 @@ const ACT = {
   // 🌐 idioma das telas (pt → en → es); a sala nova já nasce com as palavras nesse idioma
   idioma: () => { I18N.set(I18N.proximo()); location.reload(); },
   letra: () => { const on = !grande(); document.documentElement.classList.toggle('grande', on); ls.set('vila-letra', on ? '1' : '0'); render(); },
-  limparPad: () => { const c = document.querySelector('canvas.pad'); if (c) { c.getContext('2d').clearRect(0, 0, c.width, c.height); tracos = []; traco = []; } },
+  limparPad: () => { const c = document.querySelector('canvas.pad'); if (c) { tracos = []; traco = []; pintar(c); } },
+  desfazerPad: () => { const c = document.querySelector('canvas.pad'); if (c) { tracos.pop(); traco = []; pintar(c); } },
   ouvir: () => {
     const s = state;
-    const txt = s.branco ? `Você é o Sem-Palavra. A categoria é ${s.wordCategory}.` : s.pergunta ? `Sua pergunta: ${s.word}`
+    const idioma = s.settings.lang || 'pt';
+    const frase = s.branco ? `Você é o Sem-Palavra. A categoria é ${s.wordCategory}.` : s.pergunta ? `Sua pergunta: ${s.word}`
       : s.role === 'impostor' ? `Você é o intruso. A categoria é ${s.wordCategory}.` : `A palavra é ${s.word}. Categoria ${s.wordCategory}.`;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = ({ en: 'en-US', es: 'es-ES' })[s.settings.lang] || 'pt-BR'; u.rate = 0.9; u.volume = 0.6; speechSynthesis.speak(u); } catch { /* sem voz */ }
+    // a voz fala no idioma das palavras: se a tela está em outro idioma, fala só a palavra (frase misturada ninguém entende)
+    const papel = !s.word || I18N.lang === idioma;   // quem não tem palavra ouve o papel no idioma da tela
+    const txt = papel ? I18N.tr(frase) : s.word;
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = ({ en: 'en-US', es: 'es-ES' })[papel ? I18N.lang : idioma] || 'pt-BR'; u.rate = 0.9; u.volume = 0.6; speechSynthesis.speak(u); } catch { /* sem voz */ }
   },
   proximo: async (el) => {
     let r;
@@ -1192,16 +1398,19 @@ const ACT = {
   signOut: () => Cloud.signOut().then(() => toast('Você saiu da conta.', true)),
   rank: () => { tab = 'rank'; window.scrollTo(0, 0); loadBoard(); },
   local: () => { tab = 'local'; window.scrollTo(0, 0); render(); },
-  home: () => { tab = 'home'; window.scrollTo(0, 0); render(); },
+  semConvite: () => { convite = null; infoSala = null; pickerOpen = false; history.replaceState(null, '', location.pathname); render(); },
+  home: () => { TelaAcesa.desligar(); tab = 'home'; window.scrollTo(0, 0); render(); },
   leave: () => {
     if (state && state.phase !== 'lobby' && state.phase !== 'final' && !confirm(I18N.tr('Sair da sala? Você deixa esta partida.'))) return;
     const wasFinal = state && state.phase === 'final';
+    if (session) fetch(`${API}api/act`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ code: session.code, pid: session.pid, type: 'sair' }) }).catch(() => {});
     leave();
     if (wasFinal) Monet.afterMatch();
   },
 };
 
 const FORM = {
+  convite: () => enter('api/join', { code: convite }),
   join: (f) => {
     const code = f.elements.codigo.value.trim();
     if (code.length !== 4) { toast('O código tem 4 letras.'); f.elements.codigo.focus(); return; }
@@ -1209,10 +1418,11 @@ const FORM = {
   },
   clue: (f) => { const text = f.elements.dica.value.trim(); if (text) act('clue', { text }); },
   desenho: () => { const draw = desenhoTexto(); if (!draw) { toast('Rabisque alguma coisa primeiro.'); return; } act('clue', { draw }); },
-  chat: (f) => { const i = f.elements.msg; const text = i.value.trim(); if (text) { i.value = ''; act('chat', { text }); } },
+  chat: (f) => { const i = f.elements.msg; const text = i.value.trim(); if (!text) return; i.value = '';
+    api('api/act', { code: session.code, pid: session.pid, type: 'chat', text }).catch(() => { if (!i.value) i.value = text; }); },
   guess: (f) => { const text = f.elements.palpite.value.trim(); if (text) act('guess', { text }); },
   custom: (f) => api('api/act', { code: session.code, pid: session.pid, type: 'customWords', words: f.elements.custom.value })
-    .then(() => toast('Lista salva.', true), () => {}),
+    .then(() => { ls.set('intruso-lista', f.elements.custom.value.trim()); toast('Lista salva.', true); }, () => {}),
 };
 
 document.addEventListener('click', (e) => {
@@ -1257,7 +1467,7 @@ window.abrirSala = (code) => {
 };
 
 render();
-if (session) connect();
+if (session) connect(); else if (convite) olharSala();
 // Noite de Festa: veio pelo link do próximo jogo → entra sozinho com o nome de sempre
 (() => {
   const q = new URLSearchParams(location.search);
@@ -1275,7 +1485,7 @@ if (session) connect();
     const n = document.getElementById('nome');
     if (!nome) { toast('Digite seu nome e crie a sala; depois toque em "Chamar um bot".', true); if (n) n.focus(); return; }
     if (n) n.value = nome;
-    enter('api/create', {}).then(async () => {
+    enter('api/create', { ajustes: { lang: I18N.lang } }).then(async () => {
       if (!session) return;
       for (let i = 0; i < 3; i++) await act('addBot');
       await act('start');

@@ -59,10 +59,15 @@ Veio do repositório `Junin12/Intruso` (que agora guarda só o app Android e a l
 próprio (`intruso/servidor.js`), perfil próprio e o Passaporte da Vila: cada partida (as rodadas até o placar final) soma XP,
 conquistas, desafio do dia e temporada. O endereço antigo `intruso-eaza.onrender.com` redireciona para cá.
 - `intruso/texto.js`: compara palavras (o chute aceita hífen, plural e 1 letra errada; barra dica que entrega a palavra).
-- `intruso/dicas-bots.js`: dicas dos bots por palavra (Comidas, Animais, Objetos, Profissões). Para os bots jogarem bem
+- `intruso/dicas-bots.js`: dicas dos bots por palavra (Comidas, Animais, Objetos, Profissões, Corpo humano). Para os bots jogarem bem
   numa categoria nova, escreva uma linha `Palavra: dica, dica, dica` para cada palavra dela; com bots na sala, "Todas"
   sorteia só entre as categorias que os bots conhecem.
 - O anfitrião pode pular a vez de alguém, encerrar a votação e tirar jogadores entre as rodadas.
+- Ele também pausa, dá mais 30 s, troca a palavra antes da primeira dica e passa a coroa. Quem cai tem 12 s para voltar
+  antes de perder a vez.
+- `intruso/filtro.js`: palavrões barrados em nomes, dicas e chat. `intruso/dicas-bots-idiomas.js`: dicas dos bots em inglês e espanhol.
+- Eventos novos para a tela vão com nome (`ping`, `tirado`, `cutucar`): o app antigo da loja ignora o que não conhece.
+- `test/intruso.melhorias.test.js` cobre conexão, limpeza de salas, controles do anfitrião e sorteio.
 - `test/intruso.i18n.test.js` falha quando um texto novo do `app.js` fica sem tradução em `i18n.js`.
 
 ## Expansões
