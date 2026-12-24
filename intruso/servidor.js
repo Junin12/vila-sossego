@@ -53,6 +53,7 @@ const EMOJIS = ['🤔', '😂', '😱', '🔥', '👀', '👍'];
 const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 10;
 const MAX_ROOMS = 500;
+const CUTUCAR_MS = 8000;
 const EXTRA_SECS = 30, MAX_EXTRAS = 3;
 const CHAT_MAX = 5, CHAT_JANELA_MS = 8000;
 const MAX_TVS = 4;
@@ -133,6 +134,7 @@ const banco = (room) => WORDS_LANG[room.settings.lang] || WORDS;
 const pares = (room) => PAIRS_LANG[room.settings.lang] || PAIRS;
 const categorias = (room) => Object.keys(banco(room)).filter((c) => (!room.settings.familia || !FORA_FAMILIA.has(c)) && (room.premium > Date.now() || !PREMIUM_CATS.has(c)));
 const vivos = (room) => room.roster.filter((id) => !room.out.includes(id));
+const faltamVotar = (room) => rosterOnline(room).filter((id) => !room.out.includes(id) && !room.votes[id]).map((id) => findPlayer(room, id));
 const pergunta = (room) => room.kind === 'pergunta';
 // "Todas" com bots na sala: sorteia entre as categorias que os bots conhecem (as dicas deles fazem sentido)
 function catsDaRodada(room) {
@@ -801,6 +803,13 @@ function act(room, player, body) {
       startRound(room);
       room.armKey = ''; room.botKey = '';
       break;
+    }
+    case 'cutucar': {   // chama quem ainda não votou (vibra e toca no celular da pessoa)
+      if (room.phase !== 'vote' || player.waiting) fail('Só dá para cutucar durante a votação.');
+      if (Date.now() - (room.cutucou || 0) < CUTUCAR_MS) fail('Já cutucaram agora há pouco.');
+      room.cutucou = Date.now();
+      for (const p of faltamVotar(room)) if (p !== player && p.res) p.res.write('event: cutucar\ndata: 1\n\n');
+      return null;
     }
     case 'coroa': {   // passa o comando da sala para outra pessoa
       const novo = findPlayer(room, body.id);

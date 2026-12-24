@@ -459,6 +459,12 @@ const I18N = (() => {
     'Sorteando de novo: palavra e intruso novos.': ['Drawing again: new word and new impostor.', 'Sorteando otra vez: palabra e intruso nuevos.'],
     'Já saiu dica: agora é ir até o fim.': ['A clue is already out: play it to the end.', 'Ya salió una pista: ahora hasta el final.'],
     'Só o anfitrião troca a palavra, antes da primeira dica.': ['Only the host can change the word, before the first clue.', 'Solo el anfitrión cambia la palabra, antes de la primera pista.'],
+    'Falta votar:': ['Still to vote:', 'Falta votar:'],
+    '👉 Cutucar': ['👉 Nudge', '👉 Avisar'],
+    'Cutucada enviada!': ['Nudge sent!', '¡Aviso enviado!'],
+    '👉 Estão esperando o seu voto!': ['👉 Everyone is waiting for your vote!', '👉 ¡Están esperando tu voto!'],
+    'Já cutucaram agora há pouco.': ['Someone just nudged.', 'Ya avisaron hace poco.'],
+    'Só dá para cutucar durante a votação.': ['You can only nudge during the vote.', 'Solo se puede avisar durante la votación.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------

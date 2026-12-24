@@ -218,6 +218,14 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual((await ps[0].act('trocarPalavra')).s, 400);
   });
 
+  await test('cutucar chama só quem não votou, sem repetir toda hora', async () => {
+    const ps = await room(4); await toVote(ps);
+    await ps[0].act('vote', { target: ps[1].pid });
+    assert.strictEqual((await ps[0].act('cutucar')).s, 200); await sleep(20);
+    assert.deepStrictEqual(ps.map((p) => p.eventos.includes('cutucar')), [false, true, true, true]);
+    assert.strictEqual((await ps[1].act('cutucar')).s, 400);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

@@ -218,6 +218,7 @@ function connect() {
   es = new EventSource(`${API}api/events?code=${encodeURIComponent(session.code)}&pid=${encodeURIComponent(session.pid)}`);
   es.onopen = () => { connEl.hidden = true; tentativas = 0; };
   es.addEventListener('ping', () => { ultimoSinal = Date.now(); vigiar = true; });
+  es.addEventListener('cutucar', () => { Snd.turn(); toast('👉 Estão esperando o seu voto!', true); });
   es.addEventListener('tirado', () => { leave(); toast('O anfitrião tirou você da sala.'); });
   es.onmessage = (e) => {
     ultimoSinal = Date.now();
@@ -874,6 +875,16 @@ function chatPanel(podeFalar) {
         'aria-pressed': String(mudos.has(p.id)) }, h('span', { 'data-raw': '' }, `${mudos.has(p.id) ? '🔇' : '🔊'} ${p.name}`))))) : null);
 }
 
+// Quem a mesa está esperando
+function faltaVotar() {
+  const s = state, faltam = s.players.filter((p) => p.online && !p.waiting && !fora(p.id) && !s.voted.includes(p.id));
+  if (!s.voted.length || !faltam.length) return null;
+  const outros = faltam.some((p) => p.id !== s.you && !p.bot);
+  return h('div', { class: 'falta', 'data-key': 'falta' }, h('span', {}, 'Falta votar:'),
+    faltam.map((p) => h('span', { class: 'fmini', 'data-key': 'fv' + p.id, 'data-raw': '' }, av(p.avatar, 26), p.name)),
+    outros && s.role !== 'spectator' ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'cutucar' }, '👉 Cutucar') : null);
+}
+
 function voteScreen() {
   const s = state, spec = s.role === 'spectator';
   const online = s.players.filter((p) => p.online && !p.waiting && !fora(p.id)).length;
@@ -893,6 +904,7 @@ function voteScreen() {
           h('span', { class: 'tick' }, icon('check')), av(p.avatar, 64), h('span', { class: 'nm' }, p.name), h('small', { 'data-raw': '' }, clueOf(p.id)))),
         s.maybeNone ? h('button', { type: 'button', class: 'vcard', 'data-act': 'vote', 'data-id': NINGUEM, 'aria-pressed': String(s.myVote === NINGUEM), 'data-key': NINGUEM },
           h('span', { class: 'tick' }, icon('check')), h('span', { class: 'ninguem', 'aria-hidden': 'true' }, '👻'), h('span', { class: 'nm' }, 'Ninguém'), h('small', {}, 'Não tem intruso!')) : null)),
+    faltaVotar(),
     isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(),
       s.voted.length ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'endVote', 'data-key': 'endVote' }, 'Encerrar votação agora') : null) : null,
     reactionBar(),
@@ -1122,8 +1134,8 @@ function render() {
   morph(document.getElementById('top'), I18N.traduzir(buildHeader()));
   const next = I18N.traduzir(state ? SCREENS[state.phase]()
     : (tab === 'profile' ? profileScreen() : tab === 'rank' ? rankScreen() : tab === 'local' ? localScreen() : homeScreen()));
-  const pausa = pausaPanel();
-  if (pausa) next.prepend(I18N.traduzir(pausa));
+  const pausa = pausaPanel();   // fora da tela do jogo: não atrapalha o campo que a pessoa está digitando
+  document.getElementById('aviso').replaceChildren(...(pausa ? [I18N.traduzir(pausa)] : []));
   const cur = view.firstElementChild;
   if (!cur || cur.getAttribute('data-screen') !== next.getAttribute('data-screen')) view.replaceChildren(next);
   else { syncAttrs(cur, next); morph(cur, next); }
@@ -1206,6 +1218,7 @@ const ACT = {
   start: () => { Snd.unlock(); act('start'); },
   skip: () => act('skip'),
   pausar: () => act('pausar'),
+  cutucar: () => act('cutucar').then((r) => { if (r) toast('Cutucada enviada!', true); }),
   coroa: (el) => { const n = P(el.dataset.id).name; act('coroa', { id: el.dataset.id }).then((r) => { if (r) toast(`${n} agora é o anfitrião.`, true); }); },
   trocarPalavra: () => act('trocarPalavra').then((r) => { if (r) toast('Sorteando de novo: palavra e intruso novos.', true); }),
   maisTempo: () => act('maisTempo'),
