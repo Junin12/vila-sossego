@@ -612,13 +612,32 @@ function homeScreen() {
 // Chegou por um link de convite: só o que precisa para entrar, com a sala já preenchida
 const salaDoLink = () => (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
 let convite = salaDoLink().length === 4 ? salaDoLink() : null;
+let infoSala = null;   // { anfitriao, jogadores, max, fase } | { erro }
+async function olharSala() {
+  const code = convite;
+  try {
+    const r = await fetch(`${API}api/sala?code=${encodeURIComponent(code)}`, { cache: 'no-store' });
+    const j = await r.json();
+    if (code !== convite) return;
+    infoSala = r.ok ? j : r.status === 404 ? { erro: true } : null;
+  } catch { infoSala = null; }   // sem resposta agora: a pessoa ainda pode tentar entrar
+  if (!state) render();
+}
+function infoSalaTxt() {
+  const i = infoSala;
+  if (!i) return null;
+  if (i.erro) return h('div', { class: 'panel note', role: 'status', 'data-key': 'info' }, h('b', {}, 'Essa sala não existe mais.'), h('p', {}, 'Peça um convite novo ou crie a sua sala.'));
+  return h('p', { class: 'sub', role: 'status', 'data-key': 'info' }, h('span', {}, `Sala de ${i.anfitriao} · ${i.jogadores} de ${i.max} jogadores.`),
+    i.jogadores >= i.max ? h('span', {}, ' A sala está cheia.') : i.fase !== 'lobby' && i.fase !== 'final' ? h('span', {}, ' A partida já começou: você entra na próxima rodada.') : null);
+}
 function conviteScreen() {
   const nameIn = h('input', { id: 'nome', maxlength: 14, autocomplete: 'nickname', placeholder: 'Como te chamam?', enterkeyhint: 'go' });
   nameIn.value = ls.get('intruso-nome') || '';
   return h('div', { class: 'screen convite', 'data-screen': 'convite' },
     h('div', { class: 'hero' }, h('p', { class: 'sub' }, 'Você foi convidado para a sala'),
       h('div', { class: 'code', role: 'img', 'aria-label': 'Código ' + convite.split('').join(' ') }, convite.split('').map((c, i) => h('span', { 'data-key': 'c' + i }, c)))),
-    h('form', { class: 'panel', 'data-form': 'convite' },
+    infoSalaTxt(),
+    h('form', { class: 'panel', 'data-form': 'convite', 'data-key': 'fconvite' },
       h('div', { class: 'quem' }, h('button', { type: 'button', class: 'avtroca', 'data-act': 'togglePicker', 'aria-expanded': String(pickerOpen), 'aria-label': 'Trocar meu personagem' }, av(myAvatar, 64), h('span', { class: 'lockbadge' }, icon('edit'))),
         h('div', { class: 'grow' }, h('label', { for: 'nome' }, 'Seu nome'), nameIn)),
       pickerOpen ? avatarGrid('homeAvatar', myAvatar, new Set()) : null,
@@ -1328,7 +1347,7 @@ const ACT = {
   signOut: () => Cloud.signOut().then(() => toast('Você saiu da conta.', true)),
   rank: () => { tab = 'rank'; window.scrollTo(0, 0); loadBoard(); },
   local: () => { tab = 'local'; window.scrollTo(0, 0); render(); },
-  semConvite: () => { convite = null; pickerOpen = false; history.replaceState(null, '', location.pathname); render(); },
+  semConvite: () => { convite = null; infoSala = null; pickerOpen = false; history.replaceState(null, '', location.pathname); render(); },
   home: () => { tab = 'home'; window.scrollTo(0, 0); render(); },
   leave: () => {
     if (state && state.phase !== 'lobby' && state.phase !== 'final' && !confirm(I18N.tr('Sair da sala? Você deixa esta partida.'))) return;
@@ -1397,7 +1416,7 @@ window.abrirSala = (code) => {
 };
 
 render();
-if (session) connect();
+if (session) connect(); else if (convite) olharSala();
 // Noite de Festa: veio pelo link do próximo jogo → entra sozinho com o nome de sempre
 (() => {
   const q = new URLSearchParams(location.search);

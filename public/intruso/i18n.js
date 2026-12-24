@@ -480,6 +480,10 @@ const I18N = (() => {
     'Você foi convidado para a sala': ['You were invited to room', 'Te invitaron a la sala'],
     'Entrar na sala': ['Join the room', 'Entrar a la sala'],
     'Não quero entrar, ver a tela inicial': ['Not now, show the home screen', 'Ahora no, ver la pantalla inicial'],
+    'Essa sala não existe mais.': ['That room no longer exists.', 'Esa sala ya no existe.'],
+    'Peça um convite novo ou crie a sua sala.': ['Ask for a new invite or create your own room.', 'Pide otra invitación o crea tu sala.'],
+    'A sala está cheia.': ['The room is full.', 'La sala está llena.'],
+    'A partida já começou: você entra na próxima rodada.': ['The match has started: you’ll join next round.', 'La partida ya empezó: entras en la próxima ronda.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
@@ -564,6 +568,7 @@ const I18N = (() => {
     [/^✨ Sala premium(.*)\. Pacotes extras liberados\.$/, (m) => `✨ Premium room${m[1].replace(': presente de ', ': gift from ')}. Extra packs unlocked.`, (m) => `✨ Sala premium${m[1].replace(': presente de ', ': regalo de ')}. Paquetes extra desbloqueados.`],
     [/^🎉 Passe da Noite \(24h\) · (.+)$/, (m) => `🎉 Party Pass (24h) · ${m[1]}`, (m) => `🎉 Pase de la Noche (24h) · ${m[1]}`],
     [/^(.+) agora é o anfitrião\.$/, (m) => `${m[1]} is the host now.`, (m) => `${m[1]} ahora es el anfitrión.`],
+    [/^Sala de (.+) · (\d+) de (\d+) jogadores\.$/, (m) => `${m[1]}’s room · ${m[2]} of ${m[3]} players.`, (m) => `Sala de ${m[1]} · ${m[2]} de ${m[3]} jugadores.`],
     // modo 1 celular
     [/^Jogadores \((\d+) de (\d+)\)$/, (m) => `Players (${m[1]} of ${m[2]})`, (m) => `Jugadores (${m[1]} de ${m[2]})`],
     [/^Sou (.+)$/, (m) => `I’m ${m[1]}`, (m) => `Soy ${m[1]}`],
