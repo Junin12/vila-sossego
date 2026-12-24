@@ -13,6 +13,7 @@ const PRENDAS = require('../public/comum/prendas');
 const PERGUNTAS = require('../public/intruso/perguntas');
 const { mesmaPalavra, entrega, forma } = require('./texto');
 const DICAS_BOTS = require('./dicas-bots');
+const { temFeia, mascarar } = require('./filtro');
 const CLUE_LAPS = 2;       // quantas dicas cada jogador dá por rodada
 const SEC = Number(process.env.SEC_MS) || 1000;           // 1 "segundo" do jogo em ms (testes usam valor menor)
 const GUESS_SECS = 20;
@@ -797,7 +798,7 @@ function act(room, player, body) {
         room.turn++;
         break;
       }
-      const text = clean(body.text, pergunta(room) ? 40 : 24);
+      const text = mascarar(clean(body.text, pergunta(room) ? 40 : 24));
       if (!text) fail(pergunta(room) ? 'Escreva sua resposta.' : 'Escreva uma dica.');
       const own = room.impostorIds.includes(player.id) ? room.altWord : room.word;   // compara só com a palavra que a pessoa recebeu
       if (!pergunta(room) && own && entrega(text, own, listaDaRodada(room))) fail('Essa dica entrega a palavra!');
@@ -810,7 +811,7 @@ function act(room, player, body) {
     case 'chat': {
       if (room.phase !== 'vote') fail('O chat abre na votação.');
       if (player.waiting) fail('Você entra na próxima rodada.');
-      const text = clean(body.text, 120);
+      const text = mascarar(clean(body.text, 120));
       if (!text) fail('Mensagem vazia.');
       // sem enxurrada: até 5 mensagens a cada 8 s, e não vale repetir a mesma em seguida
       const agora = Date.now();
@@ -903,6 +904,7 @@ function lookup(code, pid) {
 function validName(room, raw) {
   const name = clean(raw, 14);
   if (!name) fail('Digite seu nome.');
+  if (temFeia(name)) fail('Escolha outro nome, sem palavrão.');
   if (room && room.players.some((p) => norm(p.name) === norm(name))) fail('Esse nome já está na sala.');
   return name;
 }

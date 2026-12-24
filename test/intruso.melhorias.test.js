@@ -162,6 +162,16 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual((await ps[2].act('chat', { text: 'mais uma' })).s, 200, 'os outros seguem falando');
   });
 
+  await test('filtro: palavrão some do chat e do nome; palavras do jogo passam ilesas', async () => {
+    const { temFeia, mascarar } = require('../intruso/filtro');
+    assert.strictEqual(mascarar('que p0rr4 é essa'), 'que ***** é essa'); assert.ok(temFeia('CARAAALHO'));
+    for (const t of ['computador', 'disputa', 'Piranha', 'Veado', '100', 'Cuzcuz', 'Macaco']) assert.ok(!temFeia(t), t);
+    for (const l of ['', '-en', '-es']) for (const lista of Object.values(require('../public/intruso/words' + l))) for (const w of lista) assert.ok(!temFeia(w), 'palavra do jogo: ' + w);
+    assert.strictEqual((await post('/intruso/api/create', { name: 'Seu Puto' })).s, 400);
+    const ps = await room(3); await toVote(ps); await ps[0].act('chat', { text: 'porra, foi ele' });
+    assert.strictEqual(sala(ps).chat[0].text, '*****, foi ele');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

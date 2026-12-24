@@ -439,6 +439,7 @@ const I18N = (() => {
     'O anfitrião tirou você da sala.': ['The host removed you from the room.', 'El anfitrión te sacó de la sala.'],
     'Calma! Espere um pouco para mandar outra mensagem.': ['Easy! Wait a moment before sending another message.', '¡Calma! Espera un poco para mandar otro mensaje.'],
     'Você já mandou essa mensagem.': ['You already sent that message.', 'Ya mandaste ese mensaje.'],
+    'Escolha outro nome, sem palavrão.': ['Pick another name, no swearing.', 'Elige otro nombre, sin groserías.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
