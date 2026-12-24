@@ -120,14 +120,34 @@ function cerimonia() {
   setTimeout(() => Vila.confetti(), 3500 + lista.length * 4200);
 }
 
+let revelaEm = 0;   // resultado do Intruso escondido até esta hora
+function venceuInt(s) {
+  const r = s.result, dois = (s.impostorIds || []).length > 1;
+  if (!(s.impostorIds || []).length) return { emoji: '👻', titulo: r.reason === 'none' ? 'Não tinha intruso, e a mesa percebeu!' : 'Não tinha intruso nenhum!', mal: r.reason !== 'none' };
+  if (r.impostorWins) return { emoji: '🕵️', titulo: r.reason === 'guessed' ? 'Descoberto, mas acertou a palavra!' : dois ? 'Os intrusos escaparam!' : 'O intruso escapou!', mal: true };
+  return { emoji: '🎯', titulo: dois ? 'Pegaram os intrusos!' : 'Pegaram o intruso!', mal: false };
+}
+function quantosInt(s) {
+  if (s.maybeNone) return s.impostorCount === 2 ? 'Pode ter 2 intrusos… ou nenhum 👀' : 'Pode ter 1 intruso… ou nenhum 👀';
+  return s.impostorCount === 2 ? 'Há 2 intrusos na roda.' : 'Há 1 intruso na roda.';
+}
+
 function efeitosInt(prev) {
   const k = `${st.matchRound}|${st.phase}`;
   if (k === vistos.result) return;
   vistos.result = k;
   if (st.phase === 'result' && st.result) {
+    // nos celulares os votos são contados um a um; o telão espera junto para não estragar o suspense
     Snd.drum();
-    const r = st.result;
-    Vila.flash({ emoji: r.impostorWins ? '🕵️' : '🎯', title: r.impostorWins ? 'O intruso venceu!' : 'Pegaram o intruso!', text: `A palavra era ${st.word}.`, cls: r.impostorWins ? 'bad' : 'good', ms: 3500 });
+    const rodada = k;
+    revelaEm = Date.now() + 2500 + Object.keys(st.result.votes).length * 1000 + st.players.length * 540;
+    setTimeout(() => {
+      if (!st || `${st.matchRound}|${st.phase}` !== rodada) return;
+      revelaEm = 0;
+      Snd.drum(); render();
+      const v = venceuInt(st);
+      Vila.flash({ emoji: v.emoji, title: v.titulo, text: st.pergunta ? '' : `A palavra era ${st.word}.`, cls: v.mal ? 'bad' : 'good', ms: 3500 });
+    }, revelaEm - Date.now());
   } else if (st.phase === 'vote') Snd.alarm();
   else if (st.phase === 'final') { Snd.fanfare(); Vila.confetti(); cerimonia(); }
 }
@@ -274,18 +294,23 @@ function tvInt() {
   if (s.phase === 'final') {
     const rows = s.players.slice().sort((a, b) => b.score - a.score);
     return h('div', { class: 'tvscreen', 'data-screen': 'int-final' }, h('h1', { class: 'tvtitle' }, '🏆 Fim da partida!'),
-      jogadores(rows.map((p, i) => ({ id: p.id, name: `${i + 1}º ${p.name}`, avatar: p.avatar, sub: `${p.score} pts` })), (p) => (p.id === rows[0].id ? 'votado' : '')));
+      jogadores(rows.map((p) => ({ id: p.id, name: `${1 + rows.filter((x) => x.score > p.score).length}º ${p.name}`, avatar: p.avatar, sub: `${p.score} pts` })), (p) => (p.score === rows[0].score && p.score > 0 ? 'votado' : '')));
   }
   if (s.phase === 'intro') {
     return h('div', { class: 'tvscreen', 'data-screen': 'int-intro' }, h('h1', { class: 'tvtitle' }, `🕵️ Rodada ${s.matchRound} de ${s.settings.total}`),
-      h('p', { class: 'tvbig' }, `${s.impostorCount === 2 ? 'Há 2 intrusos' : 'Há 1 intruso'} na roda. Olhem a palavra no celular!`),
+      h('p', { class: 'tvbig' }, `${quantosInt(s)} Olhem a ${s.pergunta ? 'pergunta' : 'palavra'} no celular!`),
       jogadores(s.players.slice().sort((a, b) => b.score - a.score).map((p) => ({ ...p, sub: `${p.score} pts` }))));
   }
   const vez = s.order && s.order.length ? s.order[s.turn % s.order.length] : null;
-  const titulo = { clues: `✍️ Dicas · vez de ${nome(vez)}`, vote: '🗳️ Quem é o intruso?', guess: '🎯 O intruso tenta adivinhar a palavra…', result: s.result && s.result.impostorWins ? '🕵️ O intruso venceu!' : '🎯 Pegaram o intruso!' }[s.phase] || '';
+  const esperando = s.phase === 'result' && revelaEm > Date.now();
+  const v = s.phase === 'result' && !esperando ? venceuInt(s) : null;
+  const titulo = s.pausada ? '⏸️ Partida pausada' : { clues: `✍️ ${s.pergunta ? 'Respostas' : 'Dicas'} · vez de ${nome(vez)}`, vote: s.impostorCount === 2 ? '🗳️ Quem são os intrusos?' : '🗳️ Quem é o intruso?', guess: '🎯 O intruso tenta adivinhar a palavra…',
+    result: v ? `${v.emoji} ${v.titulo}` : '🥁 Contando os votos…' }[s.phase] || '';
+  const imps = (s.impostorIds || []).map(nome).join(' e ');
   return h('div', { class: 'tvscreen', 'data-screen': 'int-' + s.phase },
     h('h1', { class: 'tvtitle' }, titulo),
-    s.phase === 'result' ? h('p', { class: 'tvbig' }, `A palavra era ${s.word}${s.altWord ? ` (o intruso tinha ${s.altWord})` : ''}. Intruso: ${(s.impostorIds || []).map(nome).join(' e ')}.`) : null,
+    v ? h('p', { class: 'tvbig' }, `${s.pergunta ? `Pergunta da turma: ${s.word}` : `A palavra era ${s.word}.`}${s.altWord && imps ? ` ${s.pergunta ? 'Pergunta do intruso' : 'O intruso tinha'}: ${s.altWord}${s.pergunta ? '' : '.'}` : ''}${imps ? ` Intruso: ${imps}.` : ''}`) : null,
+    s.phase === 'clues' && s.lastOut && s.lastOut.id ? h('p', { class: 'tvbig' }, `${nome(s.lastOut.id)} saiu: ${s.lastOut.imp ? 'era intruso! Mas ainda tem outro.' : 'era inocente.'}`) : null,
     s.phase !== 'result' ? relogio() : null,
     h('div', { class: 'tvclues' }, (s.order || []).map((id) => h('div', { class: `tvclue${id === vez && s.phase === 'clues' ? ' turn' : ''}${(s.voted || []).includes(id) ? ' votou' : ''}`, 'data-key': 'c' + id },
       av(P(id).avatar, 64), h('b', {}, nome(id)),
