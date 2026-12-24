@@ -437,6 +437,8 @@ const I18N = (() => {
     // compartilhar
     'Quem é o intruso na sua mesa?': ['Who is the impostor at your table?', '¿Quién es el intruso en tu mesa?'],
     'O anfitrião tirou você da sala.': ['The host removed you from the room.', 'El anfitrión te sacó de la sala.'],
+    'Calma! Espere um pouco para mandar outra mensagem.': ['Easy! Wait a moment before sending another message.', '¡Calma! Espera un poco para mandar otro mensaje.'],
+    'Você já mandou essa mensagem.': ['You already sent that message.', 'Ya mandaste ese mensaje.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------

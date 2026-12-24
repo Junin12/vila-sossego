@@ -1238,7 +1238,8 @@ const FORM = {
   },
   clue: (f) => { const text = f.elements.dica.value.trim(); if (text) act('clue', { text }); },
   desenho: () => { const draw = desenhoTexto(); if (!draw) { toast('Rabisque alguma coisa primeiro.'); return; } act('clue', { draw }); },
-  chat: (f) => { const i = f.elements.msg; const text = i.value.trim(); if (text) { i.value = ''; act('chat', { text }); } },
+  chat: (f) => { const i = f.elements.msg; const text = i.value.trim(); if (!text) return; i.value = '';
+    api('api/act', { code: session.code, pid: session.pid, type: 'chat', text }).catch(() => { if (!i.value) i.value = text; }); },
   guess: (f) => { const text = f.elements.palpite.value.trim(); if (text) act('guess', { text }); },
   custom: (f) => api('api/act', { code: session.code, pid: session.pid, type: 'customWords', words: f.elements.custom.value })
     .then(() => toast('Lista salva.', true), () => {}),

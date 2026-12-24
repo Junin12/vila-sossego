@@ -52,6 +52,7 @@ const EMOJIS = ['🤔', '😂', '😱', '🔥', '👀', '👍'];
 const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 10;
 const MAX_ROOMS = 500;
+const CHAT_MAX = 5, CHAT_JANELA_MS = 8000;
 const MAX_TVS = 4;
 const LOBBY_GRACE_MS = 20000;
 const QUEDA_MS = Number(process.env.QUEDA_MS) || 12000;   // quem caiu (trocou de app, sinal ruim) segura a vez e a coroa por este tempo
@@ -811,6 +812,13 @@ function act(room, player, body) {
       if (player.waiting) fail('Você entra na próxima rodada.');
       const text = clean(body.text, 120);
       if (!text) fail('Mensagem vazia.');
+      // sem enxurrada: até 5 mensagens a cada 8 s, e não vale repetir a mesma em seguida
+      const agora = Date.now();
+      player.falas = (player.falas || []).filter((t) => agora - t < CHAT_JANELA_MS);
+      if (player.falas.length >= CHAT_MAX) fail('Calma! Espere um pouco para mandar outra mensagem.');
+      const ultima = room.chat[room.chat.length - 1];
+      if (ultima && ultima.pid === player.id && ultima.text === text) fail('Você já mandou essa mensagem.');
+      player.falas.push(agora);
       room.chat.push({ pid: player.id, text });
       if (room.chat.length > 60) room.chat.shift();
       if (!player.bot) botsRespondem(room, player, text);

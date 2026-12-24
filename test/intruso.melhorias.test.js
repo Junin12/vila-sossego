@@ -153,6 +153,15 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual(sala(ps).players[4].name, '👩‍🚀');
   });
 
+  await test('chat sem enxurrada nem mensagem repetida', async () => {
+    const ps = await room(3); await toVote(ps);
+    assert.strictEqual((await ps[1].act('chat', { text: 'oi' })).s, 200);
+    assert.strictEqual((await ps[1].act('chat', { text: 'oi' })).s, 400, 'repetida');
+    for (let i = 0; i < 4; i++) assert.strictEqual((await ps[1].act('chat', { text: 'm' + i })).s, 200);
+    assert.strictEqual((await ps[1].act('chat', { text: 'mais uma' })).s, 400, 'enxurrada');
+    assert.strictEqual((await ps[2].act('chat', { text: 'mais uma' })).s, 200, 'os outros seguem falando');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();
