@@ -289,7 +289,7 @@ function onState(prev, s) {
   }
   const k = `${s.matchRound}|${s.phase}|${s.turn}`;
   deadlineAt = s.leftMs ? Date.now() + s.leftMs : 0;
-  if (k !== tkey) { tkey = k; deadlineTotal = s.leftMs; }
+  if (k !== tkey) { tkey = k; deadlineTotal = s.leftMs; } else deadlineTotal = Math.max(deadlineTotal, s.leftMs);   // ganhou tempo extra
   if (isMyTurn(s) && !isMyTurn(prev)) { focusClue = true; Snd.turn(); }
   // reações novas (só as que chegaram agora)
   if (prev && s.reactions) {
@@ -842,7 +842,8 @@ function cluesScreen() {
       mine ? (perg ? 'Sua vez de responder' : 'Sua vez de dar uma dica') : `Vez de ${P(cur).name}`,
       h('small', {}, laps > 1 ? `Volta ${volta} de ${laps} · ` : s.voltas ? 'Nova volta · ' : null, ipLabel(s.impostorCount)),
       timerBar('Tempo para a dica')),
-    isHost() && !mine ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'skipTurn', 'data-key': 'skipTurn' }, `⏭ Pular a vez de ${P(cur).name}`) : null,
+    isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(),
+      mine ? null : h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'skipTurn', 'data-key': 'skipTurn' }, `⏭ Pular a vez de ${P(cur).name}`)) : null,
     mine && s.settings.draw ? padDesenho() : mine ? h('form', { class: 'panel', 'data-form': 'clue' },
       h('div', {}, h('label', { for: 'dica' }, perg ? 'Sua resposta (curta)' : 'Sua dica (uma palavra)'),
         h('input', { id: 'dica', maxlength: perg ? 40 : 24, autocomplete: 'off', placeholder: perg ? 'Responda sem entregar a pergunta' : s.role === 'impostor' ? 'Disfarce bem' : 'Algo que lembre a palavra' })),
@@ -852,6 +853,8 @@ function cluesScreen() {
       h('div', { class: 'bub', 'data-key': 'b' + i }, av(P(c.pid).avatar, 40), h('div', { class: 'txt' }, h('small', {}, P(c.pid).name),
         c.draw ? rabisco(c.draw) : h('b', {}, c.text))))) : null);
 }
+
+const maisTempoBtn = () => (deadlineAt ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'maisTempo', 'data-key': 'maisTempo' }, '⏱ Mais 30 s') : null);
 
 function chatPanel(podeFalar) {
   const s = state, outros = s.players.filter((p) => p.id !== s.you && (mudos.has(p.id) || s.chat.some((m) => m.pid === p.id)));
@@ -887,7 +890,8 @@ function voteScreen() {
           h('span', { class: 'tick' }, icon('check')), av(p.avatar, 64), h('span', { class: 'nm' }, p.name), h('small', { 'data-raw': '' }, clueOf(p.id)))),
         s.maybeNone ? h('button', { type: 'button', class: 'vcard', 'data-act': 'vote', 'data-id': NINGUEM, 'aria-pressed': String(s.myVote === NINGUEM), 'data-key': NINGUEM },
           h('span', { class: 'tick' }, icon('check')), h('span', { class: 'ninguem', 'aria-hidden': 'true' }, '👻'), h('span', { class: 'nm' }, 'Ninguém'), h('small', {}, 'Não tem intruso!')) : null)),
-    isHost() && s.voted.length ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'endVote', 'data-key': 'endVote' }, 'Encerrar votação agora') : null,
+    isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(),
+      s.voted.length ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'endVote', 'data-key': 'endVote' }, 'Encerrar votação agora') : null) : null,
     reactionBar(),
     chatPanel(!spec),
     out ? null : roleCard());
@@ -1191,6 +1195,7 @@ const ACT = {
   start: () => { Snd.unlock(); act('start'); },
   skip: () => act('skip'),
   pausar: () => act('pausar'),
+  maisTempo: () => act('maisTempo'),
   skipTurn: () => act('skipTurn'),
   endVote: () => act('endVote'),
   addBot: () => act('addBot'),

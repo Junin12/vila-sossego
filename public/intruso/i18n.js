@@ -448,6 +448,9 @@ const I18N = (() => {
     'Pausar a partida': ['Pause the match', 'Pausar la partida'],
     'A partida está pausada.': ['The match is paused.', 'La partida está en pausa.'],
     'Só o anfitrião pausa, durante a rodada.': ['Only the host can pause, during a round.', 'Solo el anfitrión pausa, durante la ronda.'],
+    '⏱ Mais 30 s': ['⏱ 30 more sec', '⏱ 30 s más'],
+    'Só o anfitrião dá mais tempo, com o relógio andando.': ['Only the host can add time, while the clock is running.', 'Solo el anfitrión da más tiempo, con el reloj en marcha.'],
+    'Já demos bastante tempo extra.': ['That’s enough extra time.', 'Ya dimos bastante tiempo extra.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------

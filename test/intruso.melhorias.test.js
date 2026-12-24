@@ -189,6 +189,16 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.ok(sala(b).turn > t, 'bot voltou a jogar');
   });
 
+  await test('mais 30 s: só o anfitrião, no máximo 3 vezes na mesma votação', async () => {
+    const ps = await room(3, { voteSecs: 30 }); await toVote(ps);
+    assert.strictEqual((await ps[1].act('maisTempo')).s, 400);
+    const antes = sala(ps).deadline;
+    for (let i = 0; i < 3; i++) assert.strictEqual((await ps[0].act('maisTempo')).s, 200);
+    assert.ok(Math.abs(sala(ps).deadline - antes - 3 * 30 * 40) < 30);
+    assert.strictEqual((await ps[0].act('maisTempo')).s, 400);
+    await sleep(30 * 40 + 100); assert.strictEqual(sala(ps).phase, 'vote', 'o prazo antigo não vale mais');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

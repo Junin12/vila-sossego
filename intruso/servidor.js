@@ -53,6 +53,7 @@ const EMOJIS = ['🤔', '😂', '😱', '🔥', '👀', '👍'];
 const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 10;
 const MAX_ROOMS = 500;
+const EXTRA_SECS = 30, MAX_EXTRAS = 3;
 const CHAT_MAX = 5, CHAT_JANELA_MS = 8000;
 const MAX_TVS = 4;
 const LOBBY_GRACE_MS = 20000;
@@ -641,7 +642,7 @@ function setSetting(room, key, value) {
   room.settings[key] = value;
 }
 
-const NA_PAUSA_NAO = new Set(['skip', 'skipTurn', 'endVote', 'clue', 'vote', 'guess']);
+const NA_PAUSA_NAO = new Set(['skip', 'skipTurn', 'endVote', 'maisTempo', 'clue', 'vote', 'guess']);
 function act(room, player, body) {
   const isHost = player.id === room.hostId;
   if (room.pausa && NA_PAUSA_NAO.has(body.type)) fail('A partida está pausada.');
@@ -791,6 +792,14 @@ function act(room, player, body) {
       if (room.phase !== 'clues' || !isHost) fail('Só o anfitrião pula a vez de alguém.');
       room.clues.push({ pid: room.order[room.turn % room.order.length], text: '⏭', round: volta(room) });
       room.turn++;
+      break;
+    }
+    case 'maisTempo': {   // a conversa está boa: +30 s, até 3 vezes por vez/votação
+      if (!isHost || !['clues', 'vote'].includes(room.phase) || !room.deadline) fail('Só o anfitrião dá mais tempo, com o relógio andando.');
+      if (room.extraKey !== room.armKey) { room.extraKey = room.armKey; room.extras = 0; }
+      if (room.extras >= MAX_EXTRAS) fail('Já demos bastante tempo extra.');
+      room.extras++;
+      marcar(room, room.deadline - Date.now() + EXTRA_SECS * SEC);
       break;
     }
     case 'endVote':      // fecha a votação com os votos que já chegaram
