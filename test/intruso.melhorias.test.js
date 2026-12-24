@@ -81,6 +81,17 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual((await get('/intruso/nao-existe.js')).s, 404);
   });
 
+  await test('queda rápida não perde a vez; queda longa passa a vez', async () => {
+    const ps = await room(4, { clueSecs: 0 }); await comecar(ps);
+    let cur = daVez(ps);
+    cur.drop(); await sleep(150);
+    assert.strictEqual(sala(ps).turn, 0, 'segurou a vez');
+    await cur.connect(); await sleep(450);
+    assert.strictEqual(sala(ps).turn, 0, 'voltou a tempo');
+    cur.drop(); await sleep(550);
+    assert.ok(sala(ps).turn >= 1, 'passou a vez'); assert.strictEqual(sala(ps).clues[0].text, '—');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

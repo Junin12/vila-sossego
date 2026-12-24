@@ -53,6 +53,7 @@ const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 10;
 const MAX_ROOMS = 500;
 const LOBBY_GRACE_MS = 20000;
+const QUEDA_MS = Number(process.env.QUEDA_MS) || 12000;   // quem caiu (trocou de app, sinal ruim) segura a vez e a coroa por este tempo
 const INTRO_MS = Number(process.env.INTRO_MS) || 6000;   // tempo do placar no início de cada rodada
 const AVATAR_BASE = 12;                                   // livres para todos
 const AVATAR_TOTAL = 20;                                  // 8 exclusivos desbloqueados jogando (deve bater com public/avatars.js)
@@ -114,7 +115,8 @@ function makeRoom(host) {
 
 const findPlayer = (room, pid) => room.players.find((p) => p.id === pid);
 const connected = (room) => room.players.filter((p) => p.res);   // humanos conectados
-const ativo = (p) => !!p && (p.bot || !!p.res);                   // joga agora (bot sempre)
+const caindo = (p) => !!p.caiu && Date.now() - p.caiu < QUEDA_MS;   // caiu agora há pouco: pode voltar
+const ativo = (p) => !!p && (p.bot || !!p.res || caindo(p));      // joga agora (bot sempre)
 const rosterOnline = (room) => room.roster.filter((id) => ativo(findPlayer(room, id)));
 const banco = (room) => WORDS_LANG[room.settings.lang] || WORDS;
 const pares = (room) => PAIRS_LANG[room.settings.lang] || PAIRS;
@@ -839,10 +841,17 @@ function onDisconnect(room, player) {
     player.timer = setTimeout(() => {
       if (!player.res && room.phase === 'lobby') removePlayer(room, player);   // se a partida já começou, o jogador fica
     }, LOBBY_GRACE_MS);
-  } else {
-    settle(room);
   }
-  if (room.hostId === player.id && connected(room).length) room.hostId = connected(room)[0].id;
+  // só passa a vez (e a coroa) se a pessoa não voltar em QUEDA_MS
+  player.caiu = Date.now();
+  clearTimeout(player.queda);
+  player.queda = setTimeout(() => {
+    if (player.res || rooms.get(room.code) !== room || !room.players.includes(player)) return;
+    player.caiu = 0;
+    if (room.phase !== 'lobby') settle(room);
+    if (room.hostId === player.id && connected(room).length) room.hostId = connected(room)[0].id;
+    broadcast(room);
+  }, QUEDA_MS);
   broadcast(room);
 }
 
@@ -889,6 +898,8 @@ async function handle(req, res, url, sub, readJson) {
     });
     res.write('retry: 2000\n\n');
     clearTimeout(player.timer);
+    clearTimeout(player.queda);
+    player.caiu = 0;
     if (player.res) player.res.end();           // substitui conexão antiga (ex.: aba duplicada)
     player.res = res;
     const beat = setInterval(() => res.write(': ping\n\n'), 20000);
