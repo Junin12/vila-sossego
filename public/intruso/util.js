@@ -70,7 +70,7 @@ function icon(name) {
 // Atualiza o DOM existente em vez de recriá-lo: campos de texto, foco e animações em curso são preservados.
 function syncAttrs(o, n) {
   for (const { name, value } of Array.from(n.attributes)) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
-  for (const { name } of Array.from(o.attributes)) if (!n.hasAttribute(name)) o.removeAttribute(name);
+  for (const { name } of Array.from(o.attributes)) if (!n.hasAttribute(name) && !(name === 'open' && o.nodeName === 'DETAILS')) o.removeAttribute(name);   // <details> aberto pela pessoa continua aberto
 }
 
 function morph(oldParent, newParent) {

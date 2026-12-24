@@ -20,6 +20,7 @@ let toastTimer = null;
 let deadlineAt = 0, deadlineTotal = 0, tkey = '';
 let rv = null;             // sequência de revelação do resultado
 let roundGain = null, matchGain = null;
+const mudos = new Set();   // quem eu silenciei (só neste aparelho, até sair da sala)
 let showTv = false, prendaSeen = 0, indo = false;
 const grande = () => ls.get('vila-letra') === '1';
 document.documentElement.classList.toggle('grande', grande());
@@ -252,7 +253,7 @@ function leave() {
   clearTimeout(rv && rv.timer); rv = null;
   TelaAcesa.desligar();
   ls.del('intruso-sessao');
-  session = null; state = null; tab = 'home';
+  session = null; state = null; tab = 'home'; mudos.clear();
   history.replaceState(null, '', location.pathname);
   render();
 }
@@ -306,6 +307,7 @@ function burst() {
 }
 
 function floatReaction(s, r) {
+  if (mudos.has(r.pid)) return;
   const p = s.players.find((x) => x.id === r.pid);
   const el = h('div', { class: 'floaty', style: `left:${8 + Math.random() * 76}%` }, h('span', {}, r.emoji), p ? av(p.avatar, 28) : null);
   document.getElementById('fx').append(el);
@@ -851,6 +853,21 @@ function cluesScreen() {
         c.draw ? rabisco(c.draw) : h('b', {}, c.text))))) : null);
 }
 
+function chatPanel(podeFalar) {
+  const s = state, outros = s.players.filter((p) => p.id !== s.you && (mudos.has(p.id) || s.chat.some((m) => m.pid === p.id)));
+  return h('section', { class: 'panel', 'data-key': 'chat' },
+    h('h2', {}, 'Conversa'),
+    h('div', { class: 'chat', 'aria-live': 'polite', 'data-raw': '' }, s.chat.filter((m) => !mudos.has(m.pid)).map((m, i) =>
+      h('div', { class: 'msg', 'data-key': 'm' + i }, av(P(m.pid).avatar, 26), h('p', {}, h('b', {}, P(m.pid).name + ' '), m.text)))),
+    podeFalar ? h('form', { class: 'form-row', 'data-form': 'chat' },
+      h('input', { id: 'msg', maxlength: 120, autocomplete: 'off', placeholder: 'Escreva algo', 'aria-label': 'Mensagem para o grupo' }),
+      h('button', { class: 'btn', type: 'submit', 'aria-label': 'Enviar mensagem' }, icon('send'))) : null,
+    outros.length ? h('details', { class: 'kicks', 'data-key': 'mudos' }, h('summary', {}, 'Silenciar alguém'),
+      h('p', { class: 'hint' }, 'Você deixa de ver as mensagens e reações da pessoa. Só vale neste celular, e ninguém é avisado.'),
+      h('div', { class: 'chips' }, outros.map((p) => h('button', { class: 'chip', type: 'button', 'data-act': 'mudo', 'data-id': p.id, 'data-key': 'mu' + p.id,
+        'aria-pressed': String(mudos.has(p.id)) }, h('span', { 'data-raw': '' }, `${mudos.has(p.id) ? '🔇' : '🔊'} ${p.name}`))))) : null);
+}
+
 function voteScreen() {
   const s = state, spec = s.role === 'spectator';
   const online = s.players.filter((p) => p.online && !p.waiting && !fora(p.id)).length;
@@ -872,13 +889,7 @@ function voteScreen() {
           h('span', { class: 'tick' }, icon('check')), h('span', { class: 'ninguem', 'aria-hidden': 'true' }, '👻'), h('span', { class: 'nm' }, 'Ninguém'), h('small', {}, 'Não tem intruso!')) : null)),
     isHost() && s.voted.length ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'endVote', 'data-key': 'endVote' }, 'Encerrar votação agora') : null,
     reactionBar(),
-    h('section', { class: 'panel' },
-      h('h2', {}, 'Conversa'),
-      h('div', { class: 'chat', 'aria-live': 'polite', 'data-raw': '' }, s.chat.map((m, i) =>
-        h('div', { class: 'msg', 'data-key': 'm' + i }, av(P(m.pid).avatar, 26), h('p', {}, h('b', {}, P(m.pid).name + ' '), m.text)))),
-      spec ? null : h('form', { class: 'form-row', 'data-form': 'chat' },
-        h('input', { id: 'msg', maxlength: 120, autocomplete: 'off', placeholder: 'Escreva algo', 'aria-label': 'Mensagem para o grupo' }),
-        h('button', { class: 'btn', type: 'submit', 'aria-label': 'Enviar mensagem' }, icon('send')))),
+    chatPanel(!spec),
     out ? null : roleCard());
 }
 
@@ -1170,6 +1181,7 @@ const ACT = {
   skipTurn: () => act('skipTurn'),
   endVote: () => act('endVote'),
   addBot: () => act('addBot'),
+  mudo: (el) => { const id = el.dataset.id; if (!mudos.delete(id)) mudos.add(id); render(); },
   presentear: () => Monet.rewarded(() => { act('presente'); toast('🎁 Você presenteou a sala! Pacotes liberados por 3 horas.', true); },
     () => toast('Sem anúncio agora. Tente de novo em instantes.')),
   video: () => {

@@ -440,6 +440,8 @@ const I18N = (() => {
     'Calma! Espere um pouco para mandar outra mensagem.': ['Easy! Wait a moment before sending another message.', '¡Calma! Espera un poco para mandar otro mensaje.'],
     'Você já mandou essa mensagem.': ['You already sent that message.', 'Ya mandaste ese mensaje.'],
     'Escolha outro nome, sem palavrão.': ['Pick another name, no swearing.', 'Elige otro nombre, sin groserías.'],
+    'Silenciar alguém': ['Mute someone', 'Silenciar a alguien'],
+    'Você deixa de ver as mensagens e reações da pessoa. Só vale neste celular, e ninguém é avisado.': ['You stop seeing that person’s messages and reactions. Only on this phone, and nobody is told.', 'Dejas de ver los mensajes y reacciones de esa persona. Solo en este celular, y nadie se entera.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
