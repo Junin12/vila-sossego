@@ -782,7 +782,8 @@ function customPanel() {
   return h('form', { class: 'panel flat', 'data-form': 'custom', 'data-key': 'custom' },
     h('label', { for: 'custom' }, 'Palavras da turma'),
     h('p', { class: 'hint' }, 'Separe por vírgula ou uma por linha: apelidos, piadas internas, coisas do trabalho. Os outros não veem a lista.'),
-    h('textarea', { id: 'custom', rows: 5, maxlength: 1600, placeholder: 'Ex.: Churrasco do Zé, Fusca azul, Reunião de segunda' }, (s.customWords || []).join(', ')),
+    h('textarea', { id: 'custom', rows: 5, maxlength: 1600, placeholder: 'Ex.: Churrasco do Zé, Fusca azul, Reunião de segunda' }, (s.customWords && s.customWords.length ? s.customWords.join(', ') : ls.get('intruso-lista') || '')),
+    !s.customCount && ls.get('intruso-lista') ? h('p', { class: 'hint', 'data-key': 'lembrada' }, 'Essa é a sua última lista. Toque em Salvar para usar de novo.') : null,
     count,
     h('button', { class: 'btn', type: 'submit' }, 'Salvar lista'));
 }
@@ -1384,7 +1385,7 @@ const FORM = {
     api('api/act', { code: session.code, pid: session.pid, type: 'chat', text }).catch(() => { if (!i.value) i.value = text; }); },
   guess: (f) => { const text = f.elements.palpite.value.trim(); if (text) act('guess', { text }); },
   custom: (f) => api('api/act', { code: session.code, pid: session.pid, type: 'customWords', words: f.elements.custom.value })
-    .then(() => toast('Lista salva.', true), () => {}),
+    .then(() => { ls.set('intruso-lista', f.elements.custom.value.trim()); toast('Lista salva.', true); }, () => {}),
 };
 
 document.addEventListener('click', (e) => {
