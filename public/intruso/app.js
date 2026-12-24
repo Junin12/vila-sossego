@@ -1366,8 +1366,9 @@ const ACT = {
     const frase = s.branco ? `Você é o Sem-Palavra. A categoria é ${s.wordCategory}.` : s.pergunta ? `Sua pergunta: ${s.word}`
       : s.role === 'impostor' ? `Você é o intruso. A categoria é ${s.wordCategory}.` : `A palavra é ${s.word}. Categoria ${s.wordCategory}.`;
     // a voz fala no idioma das palavras: se a tela está em outro idioma, fala só a palavra (frase misturada ninguém entende)
-    const txt = I18N.lang === idioma ? I18N.tr(frase) : s.word || s.wordCategory;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = ({ en: 'en-US', es: 'es-ES' })[idioma] || 'pt-BR'; u.rate = 0.9; u.volume = 0.6; speechSynthesis.speak(u); } catch { /* sem voz */ }
+    const papel = !s.word || I18N.lang === idioma;   // quem não tem palavra ouve o papel no idioma da tela
+    const txt = papel ? I18N.tr(frase) : s.word;
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = ({ en: 'en-US', es: 'es-ES' })[papel ? I18N.lang : idioma] || 'pt-BR'; u.rate = 0.9; u.volume = 0.6; speechSynthesis.speak(u); } catch { /* sem voz */ }
   },
   proximo: async (el) => {
     let r;
