@@ -131,6 +131,15 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.ok(ps[2].eventos.includes('tirado')); assert.ok(ps[2].fim);
   });
 
+  await test('sala abandonada é encerrada, mesmo com bots jogando sozinhos', async () => {
+    const { faxina } = require('../intruso/servidor');
+    const ps = await room(1); await ps[0].act('addBot'); await ps[0].act('addBot'); await ps[0].act('start');
+    const cheia = await room(3), r = sala(ps);
+    ps[0].drop(); await sleep(500);
+    faxina(Date.now() + 10 * 60000); assert.ok(SALAS.has(r.code), '10 min: ainda dá para voltar');
+    faxina(Date.now() + 40 * 60000); assert.ok(!SALAS.has(r.code)); assert.ok(SALAS.has(cheia[0].code));
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

@@ -52,6 +52,7 @@ const EMOJIS = ['🤔', '😂', '😱', '🔥', '👀', '👍'];
 const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 10;
 const MAX_ROOMS = 500;
+const MAX_TVS = 4;
 const LOBBY_GRACE_MS = 20000;
 const QUEDA_MS = Number(process.env.QUEDA_MS) || 12000;   // quem caiu (trocou de app, sinal ruim) segura a vez e a coroa por este tempo
 const INTRO_MS = Number(process.env.INTRO_MS) || 6000;   // tempo do placar no início de cada rodada
@@ -109,7 +110,7 @@ function makeRoom(host) {
     tvs: new Set(), festa: null, prenda: null, next: null, coroaDe: null, botTimers: [], botKey: '', premium: 0, presenteDe: null,
     usedWords: new Set(), wordCategory: null, word: null, altWord: null, impostorIds: [], accompliceId: null, roster: [], order: [], turn: 0,
     clues: [], votes: {}, guesses: {}, chat: [], reactions: [], reactSeq: 0, result: null, awards: null,
-    deadline: 0, timer: null, armKey: '', turnStart: 0, lastActive: Date.now(),
+    deadline: 0, timer: null, armKey: '', turnStart: 0, criadaEm: Date.now(), vistaEm: 0,
   };
 }
 
@@ -194,7 +195,6 @@ function push(player, data) {
 }
 
 function broadcast(room) {
-  room.lastActive = Date.now();
   for (const p of room.players) push(p, view(room, p.id));
   if (room.tvs.size) {   // telão: só o que é público
     const data = `data: ${JSON.stringify(view(room, null))}\n\n`;
@@ -897,6 +897,7 @@ async function handle(req, res, url, sub, readJson) {
   if (req.method === 'GET' && sub === '/tv') {   // telão
     const room = rooms.get(String(url.searchParams.get('code') || '').trim().toUpperCase());
     if (!room) fail('Sala não encontrada.');
+    if (room.tvs.size >= MAX_TVS) fail('Essa sala já tem telões demais.');
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write('retry: 3000\n\n');
     room.tvs.add(res);
@@ -932,6 +933,7 @@ async function handle(req, res, url, sub, readJson) {
     if (room.coroaDe === player.id) { room.hostId = player.id; room.coroaDe = null; }   // o anfitrião que caiu volta como anfitrião
     if (player.res) player.res.end();           // substitui conexão antiga (ex.: aba duplicada)
     player.res = res;
+    room.vistaEm = Date.now();
     res.write('event: ping\ndata: 1\n\n');
     const beat = setInterval(() => res.write('event: ping\ndata: 1\n\n'), 20000);   // o jogo percebe quando o sinal some
     req.on('close', () => {
@@ -975,11 +977,15 @@ async function handle(req, res, url, sub, readJson) {
 }
 
 // Remove salas abandonadas.
-setInterval(() => {
-  for (const [code, room] of rooms) {
-    if (!connected(room).length && Date.now() - room.lastActive > 30 * 60 * 1000) rooms.delete(code);
+// Conta desde a última vez que havia alguém conectado: bots jogando sozinhos não seguram a sala.
+const VAZIA_MS = 30 * 60 * 1000;
+function faxina(agora = Date.now()) {
+  for (const room of rooms.values()) {
+    if (connected(room).length) room.vistaEm = agora;
+    else if (agora - (room.vistaEm || room.criadaEm) > VAZIA_MS) fechar(room);
   }
-}, 5 * 60 * 1000).unref();
+}
+setInterval(faxina, 5 * 60 * 1000).unref();
 
 // Noite de Festa: no placar final, quem fez mais pontos (empate vale) vence a partida da noite
 function registrarFesta(room) {
@@ -1004,4 +1010,4 @@ function abrir(host, festaId) {
   return { code: room.code, pid: player.id };
 }
 
-module.exports = { handle, rooms, abrir, ligarFesta: (f, n) => { festa = f; nuvem = n || null; } };
+module.exports = { handle, rooms, abrir, faxina, ligarFesta: (f, n) => { festa = f; nuvem = n || null; } };
