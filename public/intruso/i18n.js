@@ -491,6 +491,8 @@ const I18N = (() => {
     'Pegaram o intruso? Ele ainda tem uma chance de adivinhar a palavra e vencer.': ['Caught the impostor? They still get one shot at guessing the word to win.', '¿Atraparon al intruso? Todavía tiene una oportunidad de adivinar la palabra y ganar.'],
     'Pontos: a turma leva 1 cada quando pega o intruso. O intruso leva 2 quando escapa ou acerta a palavra.': ['Points: the group gets 1 each for catching the impostor. The impostor gets 2 for escaping or guessing the word.', 'Puntos: el grupo gana 1 cada uno al atrapar al intruso. El intruso gana 2 si escapa o adivina la palabra.'],
     'Essa é a sua última lista. Toque em Salvar para usar de novo.': ['This is your last list. Tap Save to use it again.', 'Esta es tu última lista. Toca Guardar para usarla de nuevo.'],
+    '🔔 Sua vez!': ['🔔 Your turn!', '🔔 ¡Tu turno!'],
+    '🗳️ Vote!': ['🗳️ Vote!', '🗳️ ¡Vota!'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------

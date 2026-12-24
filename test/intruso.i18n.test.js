@@ -5,7 +5,7 @@ const raiz = path.join(__dirname, '..', 'public', 'intruso');
 const app = fs.readFileSync(path.join(raiz, 'app.js'), 'utf8');
 // de propósito sem tradução: nomes, idiomas, coisas da Vila (não aparecem fora do português), pedaços que viram frase com variável
 const IGNORAR = new Set(['Intruso', 'English', 'Español', 'Português', 'WhatsApp', 'Content-Type', 'AbortError', 'Cara de Pau', 'Ninguém Dorme',
-  'Passaporte da Vila', 'Também sobe jogando Cara de Pau e Ninguém Dorme', 'Também na Vila Sossego', '🎉 Próximo jogo da noite!', '🎉 Próximo jogo da noite',
+  '🗳️ Vote!', 'Passaporte da Vila', 'Também sobe jogando Cara de Pau e Ninguém Dorme', 'Também na Vila Sossego', '🎉 Próximo jogo da noite!', '🎉 Próximo jogo da noite',
   'A turma toda vai junto, com o mesmo nome. O placar da noite continua.', 'Na TV ou no notebook, abra ', '📺 Telão conectado!',
   'Noite de Festa: várias partidas, de qualquer jogo da vila, com um placar só e prenda para quem perde.']);
 const prefixo = (t) => / $|: $|\+$/.test(t);   // "Palavra: " + palavra: traduzido pelo padrão da frase inteira

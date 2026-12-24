@@ -1212,7 +1212,16 @@ function buildHeader() {
   return t;
 }
 
+// Título da aba: quem deixou o jogo em outra aba vê que é a vez dele
+function titulo() {
+  const s = state;
+  if (!s) return 'Intruso';
+  const chama = isMyTurn(s) ? '🔔 Sua vez!' : s.phase === 'vote' && s.role !== 'spectator' && !fora(s.you) && !s.voted.includes(s.you) ? '🗳️ Vote!' : null;
+  return I18N.tr(chama || 'Sala') + (chama ? '' : ` ${s.code}`) + ' · Intruso';
+}
+
 function render() {
+  document.title = titulo();
   morph(document.getElementById('top'), I18N.traduzir(buildHeader()));
   const next = I18N.traduzir(state ? SCREENS[state.phase]()
     : (tab === 'profile' ? profileScreen() : tab === 'rank' ? rankScreen() : tab === 'local' ? localScreen() : convite ? conviteScreen() : homeScreen()));
