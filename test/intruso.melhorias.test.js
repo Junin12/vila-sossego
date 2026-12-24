@@ -126,6 +126,11 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.ok(!SALAS.has(codigo), 'sala vazia é encerrada');
   });
 
+  await test('quem é tirado recebe o aviso certo', async () => {
+    const ps = await room(4); await ps[0].act('kick', { id: ps[2].pid }); await sleep(30);
+    assert.ok(ps[2].eventos.includes('tirado')); assert.ok(ps[2].fim);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

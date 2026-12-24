@@ -217,6 +217,7 @@ function connect() {
   es = new EventSource(`${API}api/events?code=${encodeURIComponent(session.code)}&pid=${encodeURIComponent(session.pid)}`);
   es.onopen = () => { connEl.hidden = true; tentativas = 0; };
   es.addEventListener('ping', () => { ultimoSinal = Date.now(); vigiar = true; });
+  es.addEventListener('tirado', () => { leave(); toast('O anfitrião tirou você da sala.'); });
   es.onmessage = (e) => {
     ultimoSinal = Date.now();
     const prev = state;

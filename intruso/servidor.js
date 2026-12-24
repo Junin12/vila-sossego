@@ -679,7 +679,7 @@ function act(room, player, body) {
       const k = findPlayer(room, body.id);
       if (!k || k === player) fail('Jogador inválido.');
       room.players = room.players.filter((p) => p !== k);
-      if (k.res) { k.res.end(); k.res = null; }
+      if (k.res) { k.res.write('event: tirado\ndata: 1\n\n'); k.res.end(); k.res = null; }
       break;
     }
     case 'sair': {   // saiu de propósito: a vaga some na hora (no meio da rodada, só a vez é pulada até ela acabar)
