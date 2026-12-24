@@ -73,15 +73,23 @@ function syncAttrs(o, n) {
   for (const { name } of Array.from(o.attributes)) if (!n.hasAttribute(name) && !(name === 'open' && o.nodeName === 'DETAILS')) o.removeAttribute(name);   // <details> aberto pela pessoa continua aberto
 }
 
+const chaveDe = (x) => (x && x.nodeType === 1 ? x.getAttribute('data-key') : null);
+const temDepois = (lista, i, chave) => { for (let k = i; k < lista.length; k++) if (chaveDe(lista[k]) === chave) return true; return false; };
+
 function morph(oldParent, newParent) {
   const olds = Array.from(oldParent.childNodes);
   const news = Array.from(newParent.childNodes);
   for (let i = 0; i < Math.max(olds.length, news.length); i++) {
-    const o = olds[i], n = news[i];
+    let o = olds[i];
+    const n = news[i], keyN = chaveDe(n);
     if (!n) { oldParent.removeChild(o); continue; }
+    // algo entrou ou saiu no meio: acerta a posição sem recriar os vizinhos (o campo que a pessoa está digitando fica intacto)
+    while (o && chaveDe(o) !== keyN && keyN !== null && temDepois(olds, i + 1, keyN) && !(chaveDe(o) !== null && temDepois(news, i + 1, chaveDe(o)))) {
+      oldParent.removeChild(o); olds.splice(i, 1); o = olds[i];
+    }
     if (!o) { oldParent.appendChild(n); continue; }
-    const keyO = o.nodeType === 1 ? o.getAttribute('data-key') : null;
-    const keyN = n.nodeType === 1 ? n.getAttribute('data-key') : null;
+    const keyO = chaveDe(o);
+    if (keyO !== keyN && keyO !== null && temDepois(news, i + 1, keyO)) { oldParent.insertBefore(n, o); olds.splice(i, 0, n); continue; }
     if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || keyO !== keyN) { oldParent.replaceChild(n, o); continue; }
     if (o.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; continue; }
     const st = o.getAttribute('data-static');
