@@ -240,6 +240,16 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual((await ps[2].act('react', { emoji: '😂' })).s, 200);
   });
 
+  await test('placar final traz a história das rodadas, mesmo de quem saiu', async () => {
+    const ps = await room(4); await toResult(ps);
+    const imp = byId(ps, sala(ps).impostorIds[0]), palavra = sala(ps).word;
+    const outro = ps.find((p) => p !== imp && p !== ps[0]); await outro.act('sair');
+    sala(ps).matchRound = 5; await ps[0].act('next'); await sleep(20);
+    const hst = ps[0].v.historia; assert.strictEqual(hst.length, 1);
+    assert.deepStrictEqual([hst[0].palavra, hst[0].intrusos, hst[0].fim, hst[0].venceu], [palavra, [imp.name], 'caught', false]);
+    await ps[0].act('rematch'); await comecar(ps); assert.strictEqual(sala(ps).historia.length, 0);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

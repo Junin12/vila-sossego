@@ -118,7 +118,7 @@ function makeRoom(host) {
     code: newCode(), hostId: host.id, players: [host], phase: 'lobby', category: 'Todas',
     settings: { total: 5, clueSecs: 30, voteSecs: 60, mode: 0, accomplice: 0, familia: 0, draw: 0, teams: 0, branco: 0, elim: 0, nenhum: 0, lista: 0, lang: 'pt' },
     matchRound: 0, customWords: [], kind: 'palavra', brancoId: null, out: [], lastOut: null, voltas: 0, laps: CLUE_LAPS, lapBase: 0, possible: null, botFalou: {},
-    tvs: new Set(), festa: null, prenda: null, next: null, coroaDe: null, pausa: null, botTimers: [], botKey: '', premium: 0, presenteDe: null,
+    tvs: new Set(), festa: null, prenda: null, next: null, coroaDe: null, pausa: null, historia: [], botTimers: [], botKey: '', premium: 0, presenteDe: null,
     usedWords: new Set(), wordCategory: null, word: null, altWord: null, impostorIds: [], accompliceId: null, roster: [], order: [], turn: 0,
     clues: [], votes: {}, guesses: {}, chat: [], reactions: [], reactSeq: 0, result: null, awards: null,
     deadline: 0, timer: null, armKey: '', turnStart: 0, criadaEm: Date.now(), vistaEm: 0,
@@ -170,7 +170,7 @@ function view(room, pid) {
   v.pausada = !!room.pausa;
   v.leftMs = room.deadline ? Math.max(0, room.deadline - Date.now()) : 0;
   if (room.phase === 'lobby' && pid === room.hostId) v.customWords = room.customWords;   // só o anfitrião vê a lista
-  if (room.phase === 'final') { v.awards = room.awards; v.chat = room.chat; v.reactions = room.reactions; return v; }
+  if (room.phase === 'final') { v.awards = room.awards; v.chat = room.chat; v.reactions = room.reactions; v.historia = room.historia; return v; }
   if (!playing) return v;
   v.role = spectator ? 'spectator' : disguised ? 'crew' : isImp ? 'impostor' : isAcc ? 'accomplice' : 'crew';
   // "pode não ter intruso": ninguém sabe se a rodada tem 0 ou 1 (o número só aparece no resultado)
@@ -306,6 +306,7 @@ function finish(room, reason, guess) {
     for (const t of Object.values(room.votes)) { const tp = findPlayer(room, t); if (tp) tp.stats.votesGot++; }
     room.result = { impostorWins: false, reason, guesses: {}, votes: { ...room.votes }, delta, accompliceId: null, out: room.out, last: room.matchRound >= room.settings.total };
     room.phase = 'result';
+    guardarRodada(room);
     return;
   }
   const impostorWins = reason !== 'caught';
@@ -327,6 +328,13 @@ function finish(room, reason, guess) {
   }
   room.result = { impostorWins, reason, guesses: { ...room.guesses }, acertos: reason === 'guessed' ? room.acertos || [] : [], votes: { ...room.votes }, delta, accompliceId: room.accompliceId, out: room.out, last: room.matchRound >= room.settings.total };
   room.phase = 'result';
+  guardarRodada(room);
+}
+
+// resumo da partida (placar final): nomes copiados, porque alguém pode ter saído
+function guardarRodada(room) {
+  room.historia.push({ n: room.matchRound, palavra: room.word, intruso: room.impostorIds.length ? room.altWord : null, pergunta: pergunta(room),
+    intrusos: room.impostorIds.map((id) => { const p = findPlayer(room, id); return p ? p.name : '?'; }), fim: room.result.reason, venceu: room.result.impostorWins });
 }
 
 function tally(room) {
@@ -780,6 +788,7 @@ function act(room, player, body) {
       if (room.category === CUSTOM && room.customWords.length < CUSTOM_MIN) fail(`A lista personalizada precisa de pelo menos ${CUSTOM_MIN} palavras.`);
       if (room.settings.teams && room.players.length < TEAMS_FROM) fail(`Times precisam de pelo menos ${TEAMS_FROM} jogadores.`);
       room.matchRound = 0;
+      room.historia = [];
       room.prenda = null;
       room.next = null;
       for (const p of room.players) { p.score = 0; p.stats = blankStats(); p.team = null; }

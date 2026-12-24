@@ -1074,6 +1074,17 @@ function festaNext() {
     h('p', { class: 'hint' }, 'A turma toda vai junto, com o mesmo nome. O placar da noite continua.'));
 }
 
+// Rodada por rodada: palavra, quem era o intruso e como acabou
+function historiaPanel() {
+  const hist = state.historia || [];
+  if (!hist.length) return null;
+  const FIM = { escaped: 'escapou', guessed: 'acertou a palavra', caught: 'foi pego', none: 'sem intruso, e a mesa percebeu', paranoia: 'sem intruso, paranoia geral' };
+  return h('details', { class: 'panel flat kicks', 'data-key': 'hist' }, h('summary', {}, 'Rodada por rodada'),
+    h('ol', { class: 'hist' }, hist.map((r) => h('li', { 'data-key': 'h' + r.n },
+      h('b', { 'data-raw': '' }, r.palavra + (r.intruso ? ` × ${r.intruso}` : '')),
+      h('small', {}, r.intrusos.length ? [h('span', { 'data-raw': '' }, `${r.venceu ? '🕵️' : '🎯'} ${r.intrusos.join(', ')}: `), h('span', {}, FIM[r.fim])] : ['👻 ', h('span', {}, FIM[r.fim])])))));
+}
+
 function awardList(s) {
   return AWARDS.filter(([k]) => s.awards && s.awards[k]).map(([k, label, emoji, fmt]) => ({ k, label, emoji, name: P(s.awards[k].pid).name, avatar: P(s.awards[k].pid).avatar, detail: fmt(s.awards[k].value) }));
 }
@@ -1102,6 +1113,7 @@ function finalScreen() {
         h('span', { class: 'aemoji' }, a.emoji), h('small', {}, a.label), av(a.avatar, 52), h('b', {}, a.name), h('small', {}, a.detail))))) : null,
     timesPanel(s),
     h('section', { class: 'panel' }, h('h2', {}, 'Classificação final'), scoreRows(null)),
+    historiaPanel(),
     festaPlacar(),
     prendaPanel(),
     festaNext(),

@@ -467,6 +467,12 @@ const I18N = (() => {
     'Só dá para cutucar durante a votação.': ['You can only nudge during the vote.', 'Solo se puede avisar durante la votación.'],
     'Rever as dicas': ['Review the clues', 'Repasar las pistas'],
     'Rever as respostas': ['Review the answers', 'Repasar las respuestas'],
+    'Rodada por rodada': ['Round by round', 'Ronda por ronda'],
+    'escapou': ['escaped', 'escapó'],
+    'acertou a palavra': ['guessed the word', 'adivinó la palabra'],
+    'foi pego': ['was caught', 'fue atrapado'],
+    'sem intruso, e a mesa percebeu': ['no impostor, and the table noticed', 'sin intruso, y la mesa se dio cuenta'],
+    'sem intruso, paranoia geral': ['no impostor, total paranoia', 'sin intruso, paranoia total'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
