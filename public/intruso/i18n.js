@@ -473,6 +473,10 @@ const I18N = (() => {
     'foi pego': ['was caught', 'fue atrapado'],
     'sem intruso, e a mesa percebeu': ['no impostor, and the table noticed', 'sin intruso, y la mesa se dio cuenta'],
     'sem intruso, paranoia geral': ['no impostor, total paranoia', 'sin intruso, paranoia total'],
+    '🔀 Misturar categorias': ['🔀 Mix categories', '🔀 Mezclar categorías'],
+    '✓ Pronto, misturar essas': ['✓ Done, mix these', '✓ Listo, mezclar estas'],
+    'Toque em todas as categorias que quer na partida. Cada rodada sorteia uma delas.': ['Tap every category you want in the match. Each round draws one of them.', 'Toca todas las categorías que quieras. Cada ronda sortea una de ellas.'],
+    'Mistura': ['Mix', 'Mezcla'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------

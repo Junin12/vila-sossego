@@ -687,10 +687,12 @@ function lobbyScreen() {
       h('div', { class: 'chips' }, catsVisiveis(s, host).map((c) => {
         const tranca = !(s.premium > Date.now()) && s.premiumCats.includes(c);
         return h('button', { type: 'button', class: `chip${tranca ? ' tranca' : ''}`, 'data-act': 'category', 'data-v': c,
-          'aria-pressed': String(c === s.category), disabled: !host, 'data-key': c }, tranca ? '🔒 ' : '', c);
+          'aria-pressed': String(c === s.category || (s.category === 'Mistura' && s.mistura.includes(c))), disabled: !host || (misturar && FORA_MISTURA.includes(c)), 'data-key': c }, tranca ? '🔒 ' : '', c);
       }),
       host ? h('button', { type: 'button', class: 'chip mais', 'data-act': 'toggleCats', 'aria-expanded': String(showCats), 'data-key': 'maiscat' },
         showCats ? 'Menos categorias' : `Ver todas (${s.categories.length + (s.premium > Date.now() ? 0 : s.premiumCats.length)})`) : null),
+      host ? h('button', { type: 'button', class: 'btn small', 'data-act': 'misturar', 'aria-pressed': String(misturar), 'data-key': 'misturar' }, misturar ? '✓ Pronto, misturar essas' : '🔀 Misturar categorias') : null,
+      host && misturar ? h('p', { class: 'hint' }, 'Toque em todas as categorias que quer na partida. Cada rodada sorteia uma delas.') : null,
       s.premium > Date.now() ? h('p', { class: 'hint' }, `✨ Sala premium${s.presenteDe ? `: presente de ${s.presenteDe} 🎁` : ''}. Pacotes extras liberados.`)
         : Monet.available ? h('div', { class: 'stack' },
           Monet.vende('passe_noite') ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'buy', 'data-id': 'passe_noite' }, `🎉 Passe da Noite (24h) · ${Monet.price('passe_noite')}`) : null,
@@ -707,15 +709,18 @@ function lobbyScreen() {
 }
 
 const CUSTOM_CAT = 'Personalizada';
+let misturar = false;   // tocar nas categorias soma em vez de trocar
+const FORA_MISTURA = ['Todas', CUSTOM_CAT];
 const CATS_CURTAS = 8;   // categorias mostradas com a lista recolhida
 
 // Sala de espera mais curta: o anfitrião vê as primeiras categorias (e a escolhida) até abrir "Ver todas"; os outros só a escolhida.
 function catsVisiveis(s, host) {
   const todas = [...s.categories, ...(s.premium > Date.now() ? [] : s.premiumCats)];
-  if (!host) return todas.filter((c) => c === s.category);
+  const escolhidas = s.category === 'Mistura' ? s.mistura : [s.category];
+  if (!host) return todas.filter((c) => escolhidas.includes(c));
   if (showCats) return todas;
   const curtas = todas.slice(0, CATS_CURTAS);
-  return curtas.includes(s.category) ? curtas : [...curtas, s.category];
+  return [...curtas, ...escolhidas.filter((c) => !curtas.includes(c) && todas.includes(c))];
 }
 
 // Lista de palavras da turma. Só o anfitrião vê e edita; os outros sabem só quantas são.
@@ -1237,7 +1242,8 @@ const ACT = {
     if (!Profile.unlocked(prof, i)) { const u = Profile.UNLOCKS.find((x) => x.i === i); toast(`${AVATARS[i].name}: ${u.req} para liberar.`); return; }
     pickerOpen = false; render(); act('avatar', { value: i });
   },
-  category: (el) => act('category', { value: el.dataset.v }),
+  category: (el) => act('category', { value: el.dataset.v, junto: misturar || undefined }),
+  misturar: () => { misturar = !misturar; if (misturar) showCats = true; render(); },
   setting: (el) => act('settings', { key: el.dataset.k, value: Number(el.dataset.v) }),
   toggleTimes: () => { showTimes = !showTimes; render(); },
   toggleCats: () => { showCats = !showCats; render(); },

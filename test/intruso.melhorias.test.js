@@ -269,6 +269,22 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     await ps[0].act('next'); assert.strictEqual(sala(ps).phase, 'final');
   });
 
+  await test('misturar categorias: só sorteia entre as escolhidas', async () => {
+    const ps = await room(3);
+    await ps[0].act('category', { value: 'Marcas', junto: true }); assert.strictEqual(sala(ps).category, 'Marcas');
+    await ps[0].act('category', { value: 'Bebidas', junto: true }); assert.strictEqual(sala(ps).category, 'Mistura');
+    await sleep(20); assert.deepStrictEqual(ps[1].v.mistura, ['Marcas', 'Bebidas']);
+    const vistas = new Set();
+    await comecar(ps);
+    for (let i = 0; i < 30; i++) { vistas.add(sala(ps).wordCategory); await ps[0].act('trocarPalavra'); await ps[0].act('skip'); }
+    assert.deepStrictEqual([...vistas].sort(), ['Bebidas', 'Marcas']);
+    const f = await room(3, { familia: 1 });   // Modo Família tira Bebidas; a mistura segue com o resto
+    for (const c of ['Bebidas', 'Marcas', 'Escola']) await f[0].act('category', { value: c, junto: true });
+    await comecar(f); for (let i = 0; i < 20; i++) { assert.notStrictEqual(sala(f).wordCategory, 'Bebidas'); await f[0].act('trocarPalavra'); await f[0].act('skip'); }
+    const t = await room(3); await t[0].act('category', { value: 'Marcas', junto: true }); await t[0].act('category', { value: 'Marcas', junto: true });
+    assert.strictEqual(sala(t).category, 'Todas', 'desligou a última');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

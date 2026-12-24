@@ -47,6 +47,7 @@ let nuvem = null;   // A Turma (nuvem.js): partidas contam no hall da fama
 const validPp = (v) => (typeof v === 'string' && /^[a-z0-9]{8}$/.test(v) ? v : null);
 const ACCOMPLICE_FROM = 6;
 const CUSTOM = 'Personalizada';
+const MISTURA = 'Mistura';   // várias categorias escolhidas pelo anfitrião
 const CUSTOM_MIN = 6;
 const CUSTOM_MAX = 60;
 const EMOJIS = ['🤔', '😂', '😱', '🔥', '👀', '👍'];
@@ -115,7 +116,7 @@ function makePlayer(name, avatar) {
 
 function makeRoom(host) {
   return {
-    code: newCode(), hostId: host.id, players: [host], phase: 'lobby', category: 'Todas',
+    code: newCode(), hostId: host.id, players: [host], phase: 'lobby', category: 'Todas', mistura: [],
     settings: { total: 5, clueSecs: 30, voteSecs: 60, mode: 0, accomplice: 0, familia: 0, draw: 0, teams: 0, branco: 0, elim: 0, nenhum: 0, lista: 0, lang: 'pt' },
     matchRound: 0, customWords: [], kind: 'palavra', brancoId: null, out: [], lastOut: null, voltas: 0, laps: CLUE_LAPS, lapBase: 0, possible: null, botFalou: {},
     tvs: new Set(), festa: null, prenda: null, next: null, coroaDe: null, pausa: null, historia: [], botTimers: [], botKey: '', premium: 0, presenteDe: null,
@@ -136,6 +137,7 @@ const categorias = (room) => Object.keys(banco(room)).filter((c) => (!room.setti
 const vivos = (room) => room.roster.filter((id) => !room.out.includes(id));
 const faltamVotar = (room) => rosterOnline(room).filter((id) => !room.out.includes(id) && !room.votes[id]).map((id) => findPlayer(room, id));
 const pergunta = (room) => room.kind === 'pergunta';
+const misturaValida = (room) => room.mistura.filter((c) => categorias(room).includes(c));   // o Modo Família ou o fim do passe podem tirar alguma
 // "Todas" com bots na sala: sorteia entre as categorias que os bots conhecem (as dicas deles fazem sentido)
 function catsDaRodada(room) {
   const todas = categorias(room);
@@ -156,7 +158,7 @@ function view(room, pid) {
   const disguised = isImp && !!room.altWord && pid !== room.brancoId && room.phase !== 'guess' && !reveal;
   const v = {
     code: room.code, you: pid, hostId: room.hostId, phase: room.phase,
-    categories: ['Todas', ...categorias(room), CUSTOM], category: room.category, tv: room.tvs.size > 0, teamsFrom: TEAMS_FROM,
+    categories: ['Todas', ...categorias(room), CUSTOM], category: room.category, mistura: room.mistura, tv: room.tvs.size > 0, teamsFrom: TEAMS_FROM,
     festa: festa && room.festa ? festa.resumo(festa.get(room.festa)) : null, prenda: room.prenda, next: room.next,
     premium: room.premium > Date.now() ? room.premium : 0, presenteDe: room.premium > Date.now() ? room.presenteDe : null, premiumCats: [...PREMIUM_CATS].filter((c) => banco(room)[c]),
     minPlayers: MIN_PLAYERS, laps: CLUE_LAPS, settings: room.settings, options: OPTIONS, emojis: EMOJIS,
@@ -242,7 +244,7 @@ function pickWord(room) {
     const word = pickFresh(room, CUSTOM, list);
     return { cat: CUSTOM, word, alt: similar ? pick(list.filter((w) => w !== word)) : null };
   }
-  const cat = room.category === 'Todas' ? pick(catsDaRodada(room)) : room.category;
+  const cat = room.category === 'Todas' ? pick(catsDaRodada(room)) : room.category === MISTURA ? pick(misturaValida(room).length ? misturaValida(room) : catsDaRodada(room)) : room.category;
   if (!similar) return { cat, word: pickFresh(room, cat, WORDS[cat]), alt: null };
   const pair = pickFresh(room, 'par:' + cat, PAIRS[cat]).split('|');
   const flip = crypto.randomInt(2);
@@ -689,6 +691,14 @@ function act(room, player, body) {
       const c = clean(body.value, 30);
       if (c !== 'Todas' && c !== CUSTOM && !banco(room)[c]) fail('Categoria inválida.');
       if (PREMIUM_CATS.has(c) && !(room.premium > Date.now())) fail('🔒 Esse pacote vem com o Passe da Noite ou a Vila Completa.');
+      if (body.junto && c !== 'Todas' && c !== CUSTOM) {   // misturar: liga ou desliga esta categoria na mistura
+        const antes = room.category === MISTURA ? room.mistura : banco(room)[room.category] ? [room.category] : [];
+        const m = antes.includes(c) ? antes.filter((x) => x !== c) : [...antes, c];
+        room.mistura = m;
+        room.category = !m.length ? 'Todas' : m.length === 1 ? m[0] : MISTURA;
+        break;
+      }
+      room.mistura = [];
       room.category = c;
       break;
     }
@@ -711,7 +721,7 @@ function act(room, player, body) {
       if (LOBBY_ONLY.includes(key)) { if (room.phase !== 'lobby') fail('Esse ajuste só muda no lobby.'); }
       else if (room.phase !== 'lobby' && room.phase !== 'result') fail('Os tempos mudam no lobby ou entre as rodadas.');
       setSetting(room, key, body.value);
-      if (key === 'lang' && room.category !== CUSTOM) room.category = 'Todas';   // as categorias mudam com o idioma
+      if (key === 'lang' && room.category !== CUSTOM) { room.category = 'Todas'; room.mistura = []; }   // as categorias mudam com o idioma
       break;
     }
     case 'avatar': {
@@ -815,7 +825,8 @@ function act(room, player, body) {
       room.next = null;
       for (const p of room.players) { p.score = 0; p.stats = blankStats(); p.team = null; }
       if (room.settings.teams) shuffle(room.players).forEach((p, i) => { p.team = i % 2; });
-      if (room.category !== CUSTOM && room.category !== 'Todas' && !categorias(room).includes(room.category)) room.category = 'Todas';
+      if (room.category === MISTURA) { if (!misturaValida(room).length) room.category = 'Todas'; }
+      else if (room.category !== CUSTOM && room.category !== 'Todas' && !categorias(room).includes(room.category)) room.category = 'Todas';
       startRound(room);
       break;
     case 'skip':
