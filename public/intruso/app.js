@@ -1223,6 +1223,7 @@ const ACT = {
   leave: () => {
     if (state && state.phase !== 'lobby' && state.phase !== 'final' && !confirm(I18N.tr('Sair da sala? Você deixa esta partida.'))) return;
     const wasFinal = state && state.phase === 'final';
+    if (session) fetch(`${API}api/act`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ code: session.code, pid: session.pid, type: 'sair' }) }).catch(() => {});
     leave();
     if (wasFinal) Monet.afterMatch();
   },

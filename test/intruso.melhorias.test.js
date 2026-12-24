@@ -113,6 +113,19 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     const ps = await room(3); assert.ok(ps.every((p) => p.eventos.includes('ping')));
   });
 
+  await test('sair libera a vaga na hora; no meio da rodada a pessoa some na próxima', async () => {
+    let ps = await room(4);
+    await ps[3].act('sair'); assert.strictEqual(sala(ps).players.length, 3);
+    ps = await room(4, { clueSecs: 0 }); await comecar(ps);
+    const cur = daVez(ps); await cur.act('sair');
+    assert.strictEqual(sala(ps).turn, 1, 'a vez passou na hora'); assert.ok(sala(ps).hostId !== cur.pid);
+    ps = await room(4); await toResult(ps); await ps[2].act('sair'); await ps[0].act('next'); await sleep(20);
+    assert.strictEqual(sala(ps).roster.length, 3);
+    ps = await room(3); const codigo = ps[0].code; await comecar(ps);
+    for (const p of ps) await p.act('sair');
+    assert.ok(!SALAS.has(codigo), 'sala vazia é encerrada');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

@@ -237,7 +237,7 @@ function pickWord(room) {
 }
 
 function startRound(room) {
-  room.players = room.players.filter((p) => ativo(p) || !p.waiting);
+  room.players = room.players.filter((p) => !p.saiu && (ativo(p) || !p.waiting));
   for (const p of room.players) p.waiting = false;
   room.roster = room.players.map((p) => p.id);
   const s = room.settings;
@@ -682,6 +682,19 @@ function act(room, player, body) {
       if (k.res) { k.res.end(); k.res = null; }
       break;
     }
+    case 'sair': {   // saiu de propósito: a vaga some na hora (no meio da rodada, só a vez é pulada até ela acabar)
+      const emJogo = !['lobby', 'final'].includes(room.phase) && room.roster.includes(player.id);
+      const res = player.res;
+      player.res = null; player.caiu = 0;
+      clearTimeout(player.timer); clearTimeout(player.queda);
+      if (res) res.end();
+      if (!emJogo) { removePlayer(room, player); return null; }
+      player.saiu = true;
+      if (!connected(room).length) { fechar(room); return null; }
+      if (isHost) room.hostId = connected(room)[0].id;
+      if (room.coroaDe === player.id) room.coroaDe = null;
+      break;
+    }
     case 'festa': {
       if (!festa) fail('Noite de Festa indisponível.');
       if (!isHost || room.phase !== 'lobby') fail('Só o anfitrião liga a Noite de Festa, no lobby.');
@@ -829,9 +842,18 @@ function act(room, player, body) {
   settle(room);
 }
 
+// encerra a sala: solta os relógios e as conexões
+function fechar(room) {
+  clearTimeout(room.timer);
+  for (const t of room.botTimers) clearTimeout(t);
+  for (const p of room.players) { clearTimeout(p.timer); clearTimeout(p.queda); if (p.res) { p.res.end(); p.res = null; } }
+  for (const r of room.tvs) r.end();
+  rooms.delete(room.code);
+}
+
 function removePlayer(room, player) {
   room.players = room.players.filter((p) => p !== player);
-  if (!room.players.some((p) => !p.bot)) { clearTimeout(room.timer); for (const t of room.botTimers) clearTimeout(t); for (const r of room.tvs) r.end(); rooms.delete(room.code); return; }
+  if (!room.players.some((p) => !p.bot)) { fechar(room); return; }
   if (room.hostId === player.id) room.hostId = (connected(room)[0] || room.players.find((p) => !p.bot)).id;
   broadcast(room);
 }
@@ -906,7 +928,7 @@ async function handle(req, res, url, sub, readJson) {
     res.write('retry: 2000\n\n');
     clearTimeout(player.timer);
     clearTimeout(player.queda);
-    player.caiu = 0;
+    player.caiu = 0; player.saiu = false;
     if (room.coroaDe === player.id) { room.hostId = player.id; room.coroaDe = null; }   // o anfitrião que caiu volta como anfitrião
     if (player.res) player.res.end();           // substitui conexão antiga (ex.: aba duplicada)
     player.res = res;
