@@ -1,0 +1,77 @@
+// Intruso: conexão, convivência na sala e controles novos, via HTTP + SSE. Rode: node test/intruso.melhorias.test.js
+process.env.SEC_MS = '40'; process.env.INTRO_MS = '60'; process.env.QUEDA_MS = '400';
+const http = require('http'); const net = require('net'); const assert = require('assert');
+const { server } = require('../server.js');
+const { rooms: SALAS } = require('../intruso/servidor');
+let port, fails = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const post = (p, b) => new Promise((res) => {
+  const r = http.request({ port, path: p, method: 'POST', headers: { 'Content-Type': 'application/json' } }, (x) => { let t = ''; x.on('data', (c) => t += c); x.on('end', () => res({ s: x.statusCode, ...JSON.parse(t) })); });
+  r.end(JSON.stringify(b));
+});
+const get = (path, headers = {}) => new Promise((res, rej) => {
+  http.get({ port, path, headers }, (x) => { const cs = []; x.on('data', (c) => cs.push(c)); x.on('end', () => res({ s: x.statusCode, h: x.headers, b: Buffer.concat(cs) })); }).on('error', rej);
+});
+class P {
+  constructor(name, code, pid) { this.name = name; this.code = code; this.pid = pid; this.v = null; this.req = null; this.eventos = []; this.fim = false; }
+  connect() {
+    return new Promise((res) => {
+      this.req = http.get({ port, path: `/intruso/api/events?code=${this.code}&pid=${this.pid}` }, (x) => {
+        let buf = '';
+        x.on('data', (c) => {
+          buf += c; let i;
+          while ((i = buf.indexOf('\n\n')) >= 0) {
+            const m = buf.slice(0, i); buf = buf.slice(i + 2);
+            if (m.startsWith('data: ')) { this.v = JSON.parse(m.slice(6)); res(); }
+            else if (m.startsWith('event: ')) this.eventos.push(m.slice(7).split('\n')[0]);
+          }
+        });
+        x.on('end', () => { this.fim = true; }); x.on('error', () => {});
+      });
+      this.req.on('error', () => {});
+    });
+  }
+  act(type, extra) { return post('/intruso/api/act', { code: this.code, pid: this.pid, type, ...extra }); }
+  drop() { this.req.destroy(); }
+}
+async function room(n, ajustes = {}) {
+  const c = await post('/intruso/api/create', { name: 'P1' });
+  const ps = [new P('P1', c.code, c.pid)];
+  for (let i = 2; i <= n; i++) { const j = await post('/intruso/api/join', { code: c.code, name: 'P' + i }); ps.push(new P('P' + i, c.code, j.pid)); }
+  for (const p of ps) await p.connect();
+  for (const [key, value] of Object.entries(ajustes)) await ps[0].act('settings', { key, value });
+  await sleep(30);
+  return ps;
+}
+const sala = (ps) => SALAS.get(ps[0].code);
+const byId = (ps, id) => ps.find((p) => p.pid === id);
+const daVez = (ps) => byId(ps, sala(ps).order[sala(ps).turn % sala(ps).order.length]);
+async function comecar(ps) { await ps[0].act('start'); await ps[0].act('skip'); await sleep(20); }
+async function toVote(ps) {
+  await comecar(ps);
+  for (let i = 0; sala(ps).phase === 'clues' && i < 60; i++) await daVez(ps).act('clue', { text: 'dica' + i });
+  await sleep(20); assert.strictEqual(sala(ps).phase, 'vote');
+}
+// todo mundo vota no intruso (e ele erra o palpite): a rodada acaba com a turma vencendo
+async function toResult(ps) {
+  await toVote(ps);
+  const imp = byId(ps, sala(ps).impostorIds[0]);
+  for (const p of ps) await p.act('vote', { target: p === imp ? ps.find((x) => x !== imp).pid : imp.pid });
+  if (sala(ps).phase === 'guess') await imp.act('guess', { text: 'zzzz' });
+  await sleep(20); assert.strictEqual(sala(ps).phase, 'result');
+}
+const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { fails++; console.log('FAIL', name, '\n    ', e.message); } };
+
+(async () => {
+  await new Promise((r) => server.listen(0, r)); port = server.address().port;
+
+  await test('endereço malformado não derruba o servidor', async () => {
+    assert.strictEqual((await get('/%')).s, 400);
+    assert.strictEqual((await get('/intruso/%E0%A4%A.js')).s, 400);
+    assert.ok([400, 404].includes((await get('//')).s));
+    assert.strictEqual((await get('/healthz')).s, 200);
+  });
+
+  // (novos testes entram acima desta linha)
+  server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
+})();

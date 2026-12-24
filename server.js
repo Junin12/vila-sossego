@@ -48,8 +48,14 @@ function send(res, status, obj) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 
+// Endereço que não dá para ler ("/%", "//"): null, e o pedido leva 400. Sem isto a exceção derrubava o servidor e todas as salas.
+function lerEndereco(raw) {
+  try { const url = new URL(raw, 'http://localhost'); decodeURIComponent(url.pathname); return url; } catch { return null; }
+}
+
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+  const url = lerEndereco(req.url);
+  if (!url) { res.writeHead(400); res.end('Endereço inválido'); return; }
   // O app do Intruso na Play Store carrega as telas de dentro do aparelho (origem appassets) e chama a API daqui.
   if (req.headers.origin === APP_ORIGIN && (url.pathname.startsWith('/intruso/api/') || url.pathname === '/healthz')) {
     res.setHeader('Access-Control-Allow-Origin', APP_ORIGIN);
