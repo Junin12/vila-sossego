@@ -6,12 +6,18 @@ const Share = (() => {
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
+      if (typeof i === 'string' && i.startsWith('f:')) {   // foto no lugar do personagem
+        const [, id, v] = i.split(':');
+        img.crossOrigin = 'anonymous';   // no app a foto vem de outro endereço; sem isto a imagem não pode ser salva
+        img.src = `${FOTO_BASE}&id=${encodeURIComponent(id)}&v=${encodeURIComponent(v)}`;
+        return;
+      }
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(avatarSvg(i));
     });
   }
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
-  // rows: [{name, avatar, score}] já ordenados; awards: [{label, name}]
+  // rows: [{name, avatar, score, rank}] já ordenados; awards: [{label, name}]
   async function card({ rows, awards, rounds, link }) {
     const W = 1080, H = 1350, INKC = '#17143F', c = document.createElement('canvas');
     c.width = W; c.height = H;
@@ -34,13 +40,16 @@ const Share = (() => {
       if (imgs[i]) g.drawImage(imgs[i], ax, ay, s, s); g.restore();
       g.lineWidth = 7; g.beginPath(); g.arc(ax + s / 2, ay + s / 2, s / 2, 0, 7); g.stroke();
       g.fillStyle = INKC; g.textAlign = 'left'; g.font = font(800, first ? 64 : 48);
-      g.fillText(`${first ? '👑 ' : (i + 1) + 'º '}${r.name}`.slice(0, 18), ax + s + 30, y + h / 2);
+      let nm = `${r.rank === 1 && r.score > 0 ? '👑 ' : r.rank + 'º '}${r.name}`;
+      const cabe = W - 120 - 130 - (ax + s + 30);   // até o número dos pontos
+      while (g.measureText(nm).width > cabe && nm.length > 4) nm = [...nm.replace(/…$/, '')].slice(0, -1).join('') + '…';
+      g.fillText(nm, ax + s + 30, y + h / 2);
       g.textAlign = 'right'; g.font = font(800, first ? 78 : 56); g.fillText(`${r.score}`, W - 120, y + h / 2);
       y += h + 22;
     });
     g.textAlign = 'center';
     if (awards.length) {
-      y += 18; g.fillStyle = '#fff'; g.font = font(800, 44); g.fillText('Prêmios da noite', W / 2, y); y += 56;
+      y += 18; g.fillStyle = '#fff'; g.font = font(800, 44); g.fillText(I18N.tr('Prêmios da noite'), W / 2, y); y += 56;
       for (const a of awards.slice(0, 4)) { g.fillStyle = 'rgba(255,255,255,.95)'; g.font = font(700, 38); g.fillText(`${I18N.tr(a.label)}: ${a.name}`.slice(0, 40), W / 2, y); y += 56; }
     }
     g.fillStyle = '#FFD23F'; g.font = font(800, 40); g.fillText(I18N.tr('Quem é o intruso na sua mesa?'), W / 2, H - 120);

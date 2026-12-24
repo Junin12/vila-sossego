@@ -1297,7 +1297,7 @@ function shareLink() {
 async function saveCard() {
   const s = state;
   try {
-    const rows = rankingOf(s).map((r) => r.p);
+    const rows = rankingOf(s).map((r) => ({ ...r.p, rank: r.rank }));
     const blob = await Share.card({ rows, rounds: s.settings.total, link: NO_APP ? 'Intruso na Play Store' : baseUrl(), awards: awardList(s).map((a) => ({ label: a.label, name: a.name })) });
     if (Monet.available) {
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
