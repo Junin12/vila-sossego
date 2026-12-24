@@ -226,6 +226,20 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual((await ps[1].act('cutucar')).s, 400);
   });
 
+  await test('conversa continua no resultado e no placar final, mas fecha no palpite', async () => {
+    const ps = await room(3, { total: 5 }); await toVote(ps);
+    const imp = byId(ps, sala(ps).impostorIds[0]);
+    for (const p of ps) await p.act('vote', { target: p === imp ? ps.find((x) => x !== imp).pid : imp.pid });
+    assert.strictEqual(sala(ps).phase, 'guess');
+    assert.strictEqual((await ps[0].act('chat', { text: 'a palavra é' })).s, 400);
+    await imp.act('guess', { text: 'zzz' });
+    assert.strictEqual((await ps[1].act('chat', { text: 'eu sabia!' })).s, 200);
+    sala(ps).matchRound = 5; await ps[0].act('next'); await sleep(20);
+    assert.strictEqual(ps[2].v.phase, 'final'); assert.ok(ps[2].v.chat.some((m) => m.text === 'eu sabia!'));
+    assert.strictEqual((await ps[2].act('chat', { text: 'revanche?' })).s, 200);
+    assert.strictEqual((await ps[2].act('react', { emoji: '😂' })).s, 200);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

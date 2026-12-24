@@ -170,7 +170,7 @@ function view(room, pid) {
   v.pausada = !!room.pausa;
   v.leftMs = room.deadline ? Math.max(0, room.deadline - Date.now()) : 0;
   if (room.phase === 'lobby' && pid === room.hostId) v.customWords = room.customWords;   // só o anfitrião vê a lista
-  if (room.phase === 'final') { v.awards = room.awards; return v; }
+  if (room.phase === 'final') { v.awards = room.awards; v.chat = room.chat; v.reactions = room.reactions; return v; }
   if (!playing) return v;
   v.role = spectator ? 'spectator' : disguised ? 'crew' : isImp ? 'impostor' : isAcc ? 'accomplice' : 'crew';
   // "pode não ter intruso": ninguém sabe se a rodada tem 0 ou 1 (o número só aparece no resultado)
@@ -645,6 +645,7 @@ function setSetting(room, key, value) {
 }
 
 const NA_PAUSA_NAO = new Set(['skip', 'trocarPalavra', 'skipTurn', 'endVote', 'maisTempo', 'clue', 'vote', 'guess']);
+const FASES_CHAT = ['vote', 'result', 'final'];
 function act(room, player, body) {
   const isHost = player.id === room.hostId;
   if (room.pausa && NA_PAUSA_NAO.has(body.type)) fail('A partida está pausada.');
@@ -872,8 +873,9 @@ function act(room, player, body) {
       break;
     }
     case 'chat': {
-      if (room.phase !== 'vote') fail('O chat abre na votação.');
-      if (player.waiting) fail('Você entra na próxima rodada.');
+      // no palpite fica fechado: alguém poderia contar a palavra ao intruso
+      if (!FASES_CHAT.includes(room.phase)) fail('O chat abre na votação.');
+      if (player.waiting && room.phase === 'vote') fail('Você entra na próxima rodada.');
       const text = mascarar(clean(body.text, 120));
       if (!text) fail('Mensagem vazia.');
       // sem enxurrada: até 5 mensagens a cada 8 s, e não vale repetir a mesma em seguida
@@ -889,7 +891,7 @@ function act(room, player, body) {
       break;
     }
     case 'react': {
-      if (room.phase !== 'vote' && room.phase !== 'guess') fail('Reações só na votação.');
+      if (!FASES_CHAT.includes(room.phase) && room.phase !== 'guess') fail('Reações só na votação.');
       if (!EMOJIS.includes(body.emoji)) fail('Reação inválida.');
       if (Date.now() - player.lastReact < 350) break;
       player.lastReact = Date.now();

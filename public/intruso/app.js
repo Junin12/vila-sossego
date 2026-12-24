@@ -861,7 +861,9 @@ function cluesScreen() {
 const maisTempoBtn = () => (deadlineAt ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'maisTempo', 'data-key': 'maisTempo' }, '⏱ Mais 30 s') : null);
 
 function chatPanel(podeFalar) {
-  const s = state, outros = s.players.filter((p) => p.id !== s.you && (mudos.has(p.id) || s.chat.some((m) => m.pid === p.id)));
+  const s = state;
+  if (!s.chat) return null;
+  const outros = s.players.filter((p) => p.id !== s.you && (mudos.has(p.id) || s.chat.some((m) => m.pid === p.id)));
   return h('section', { class: 'panel', 'data-key': 'chat' },
     h('h2', {}, 'Conversa'),
     h('div', { class: 'chat', 'aria-live': 'polite', 'data-raw': '' }, s.chat.filter((m) => !mudos.has(m.pid)).map((m, i) =>
@@ -997,10 +999,11 @@ function resultScreen() {
     isHost()
       ? [h('button', { class: 'btn', type: 'button', 'data-act': 'toggleTimes', 'aria-expanded': String(showTimes) }, showTimes ? 'Fechar ajuste de tempos' : 'Ajustar tempos da próxima rodada'),
         showTimes ? h('section', { class: 'panel flat' }, settingsPanel(false)) : null,
+        reactionBar(), chatPanel(true),
         kickPanel(),
         coroaPanel(),
         h('button', { class: 'btn primary', type: 'button', 'data-act': 'next' }, r.last ? 'Ver resultado final' : `Próxima rodada (${s.matchRound + 1} de ${s.settings.total})`)]
-      : h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`));
+      : [h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`), reactionBar(), chatPanel(true)]);
 }
 
 // Entre as rodadas o anfitrião pode tirar quem sumiu ou está atrapalhando
@@ -1093,6 +1096,8 @@ function finalScreen() {
     prendaPanel(),
     festaNext(),
     gainPanel(matchGain, 'Seu progresso na partida'),
+    reactionBar(),
+    chatPanel(true),
     I18N.lang === 'pt' ? VilaPass.panel() : null,
     shopSection(),
     h('div', { class: 'two' },
@@ -1141,7 +1146,7 @@ function render() {
   else { syncAttrs(cur, next); morph(cur, next); }
 
   const chat = view.querySelector('.chat');
-  if (chat && state.chat.length !== lastChat) { chat.scrollTop = chat.scrollHeight; lastChat = state.chat.length; }
+  if (chat && state && state.chat && state.chat.length !== lastChat) { chat.scrollTop = chat.scrollHeight; lastChat = state.chat.length; }
   ligarPad();
   if (focusClue) {
     const inp = document.getElementById('dica');
