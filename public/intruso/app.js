@@ -239,7 +239,7 @@ function religar() {
     if (!session) return;
     const s = session;
     let r = null, j = {};
-    try { r = await fetch(`${API}api/sala?code=${encodeURIComponent(s.code)}&pid=${encodeURIComponent(s.pid)}`, { cache: 'no-store' }); j = await r.json(); } catch { r = r && r.status === 404 && j.error ? r : null; }
+    try { r = await fetch(`${API}api/sala?code=${encodeURIComponent(s.code)}&pid=${encodeURIComponent(s.pid)}`, { cache: 'no-store' }); j = await r.json(); } catch { r = null; }
     if (session !== s) return;
     if (r && ((r.status === 404 && j.error) || (r.ok && !j.dentro))) { leave(); toast('Essa sala foi encerrada.'); return; }
     if (r && r.ok) connect(); else religar();

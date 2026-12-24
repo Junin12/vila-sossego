@@ -140,6 +140,19 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     faxina(Date.now() + 40 * 60000); assert.ok(!SALAS.has(r.code)); assert.ok(SALAS.has(cheia[0].code));
   });
 
+  await test('nome com caracteres invisíveis não vale nem imita outro; emoji não é cortado no meio', async () => {
+    assert.strictEqual((await post('/intruso/api/create', { name: '\u200b\u3164\u202e' })).s, 400);
+    assert.strictEqual((await post('/intruso/api/create', { name: '\u200d' })).s, 400);
+    const ps = await room(2);
+    assert.strictEqual((await post('/intruso/api/join', { code: ps[0].code, name: 'P\u200b1' })).s, 400, 'P1 já existe');
+    assert.strictEqual((await post('/intruso/api/join', { code: ps[0].code, name: 'Maria Joaqui😀' })).s, 200);
+    assert.strictEqual(sala(ps).players[2].name, 'Maria Joaqui😀');
+    assert.strictEqual((await post('/intruso/api/join', { code: ps[0].code, name: 'Maria Joaquim😀' })).s, 200);
+    assert.strictEqual(sala(ps).players[3].name, 'Maria Joaquim');
+    assert.strictEqual((await post('/intruso/api/join', { code: ps[0].code, name: '👩‍🚀' })).s, 200);
+    assert.strictEqual(sala(ps).players[4].name, '👩‍🚀');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

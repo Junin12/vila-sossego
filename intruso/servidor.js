@@ -65,7 +65,14 @@ const rooms = new Map();
 // ---------- utilidades ----------
 const newId = () => crypto.randomBytes(8).toString('hex');
 const pick = (arr) => arr[crypto.randomInt(arr.length)];
-const clean = (s, max) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
+// tira caracteres invisíveis e de controle (nome "vazio", texto invertido) e corta sem partir emoji no meio
+// (o U+200D fica: é ele que monta emojis como 👩‍🚀)
+const clean = (s, max) => {
+  const t = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\s]+/g, ' ')
+    .replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\uffa0]/g, '').trim();
+  const c = t.slice(0, max);
+  return (/[\ud800-\udbff]$/.test(c) ? c.slice(0, -1) : c).trim().replace(/^\u200d+|\u200d+$/g, '');
+};
 const norm = (s) => clean(s, 60).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 function shuffle(arr) {
