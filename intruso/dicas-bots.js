@@ -612,6 +612,158 @@ Domador: leão, circo, chicote
 Ventríloquo: boneco, voz, boca fechada
 Analista de sistemas: sistema, computador, requisitos
 `,
+  'Corpo humano': `
+Cabeça: chapéu, pensar, dor
+Cabelo: xampu, pente, corte
+Testa: febre, franja, suor
+Sobrancelha: pinça, arqueada, expressão
+Cílios: rímel, piscar, postiços
+Olho: enxergar, óculos, colírio
+Pálpebra: sombra, piscar, fechar
+Nariz: cheiro, perfume, espirro
+Narina: respirar, buraquinho, ar
+Boca: beijo, falar, comer
+Lábio: batom, beijo, sorriso
+Língua: sabor, lamber, falar
+Dente: escova, mordida, sorriso
+Gengiva: fio dental, rosa, dentista
+Céu da boca: pizza quente, em cima, língua
+Queixo: barba, embaixo, apoiar
+Bochecha: beijinho, blush, apertar
+Orelha: brinco, ouvir, fone
+Tímpano: som alto, ouvir, membrana
+Pescoço: gravata, colar, girafa
+Nuca: atrás, arrepio, cabelo preso
+Garganta: engolir, pastilha, rouquidão
+Ombro: mochila, encolher, consolo
+Braço: abraço, tatuagem, vacina
+Cotovelo: dobrar, dor de amor, mesa
+Antebraço: tatuagem, relógio, entre
+Pulso: relógio, pulseira, batida
+Mão: luva, aperto, aliança
+Palma da mão: linhas, cigana, bater
+Dedo: anel, apontar, cinco
+Polegar: joinha, curtir, opositor
+Unha: esmalte, manicure, roer
+Peito: camisa, orgulho, sutiã
+Costas: mochila, massagem, dormir
+Barriga: fome, chope, dieta
+Umbigo: piercing, centro, bebê
+Cintura: cinto, bambolê, medida
+Quadril: rebolar, dança, calça
+Bumbum: sentar, cadeira, injeção
+Coxa: agachamento, short, frango
+Joelho: joelheira, ralado, dobrar
+Canela: caneleira, chute, mesa de centro
+Panturrilha: batata da perna, corrida, atrás
+Tornozelo: torcer, tornozeleira, pé
+Calcanhar: Aquiles, salto alto, rachado
+Pé: sapato, chulé, meia
+Dedão do pé: unha encravada, topada, chinelo
+Sola do pé: cócegas, descalço, areia
+Coração: amor, bater, sangue
+Pulmão: respirar, cigarro, ar
+Fígado: bebida, bile, ressaca
+Rim: pedra, xixi, dois
+Estômago: fome, azia, digerir
+Intestino: comprido, prisão, banheiro
+Cérebro: pensar, inteligência, neurônios
+Pâncreas: insulina, diabetes, glândula
+Vesícula: pedra, bile, cirurgia
+Baço: esquerda, sangue, esquecido
+Apêndice: cirurgia, inútil, dor súbita
+Esôfago: tubo, engolir, refluxo
+Traqueia: ar, tubo, respirar
+Laringe: voz, garganta, cordas vocais
+Amígdalas: sorvete, cirurgia, garganta
+Tireoide: hormônio, pescoço, metabolismo
+Veia: azul, agulha, sangue
+Artéria: pressão, sangue, colesterol
+Sangue: vermelho, vampiro, doação
+Osso: cachorro, quebrar, gesso
+Crânio: caveira, pirata, capacete
+Coluna: postura, costas, torta
+Vértebra: hérnia, costas, disco
+Fêmur: maior, coxa, quebrar
+Clavícula: decote, quebrar, ombro
+Rótula: joelho, redonda, osso
+Bacia: quadril, parto, larga
+Músculo: academia, força, whey
+Bíceps: braço, muque, academia
+Tríceps: braço, flexão, atrás
+Abdômen: tanquinho, prancha, barriga
+Tendão: Aquiles, inflamação, esticar
+Ligamento: jogador, joelho, rompeu
+Cartilagem: orelha, mole, tubarão
+Nervo: ciático, estresse, choque
+Neurônio: pensar, sinapse, célula
+Poro: cravo, suor, pele
+Pelo: depilação, gato, lâmina
+Barba: lâmina, Papai Noel, barbeiro
+Bigode: Salvador Dalí, português, leite
+Sarda: ruivo, sol, pintinhas
+Pinta: marca, dermatologista, charme
+Espinha: adolescente, espremer, chocolate
+Ruga: idade, creme, botox
+Covinha: sorriso, charme, bochecha
+Suor: calor, desodorante, academia
+Lágrima: chorar, cebola, tristeza
+Saliva: babar, cuspe, boca
+Meleca: nariz, nojento, lenço
+Cera de ouvido: cotonete, amarela, limpar
+Soluço: susto, água, hic
+Espirro: saúde, atchim, poeira
+Bocejo: sono, contagioso, tédio
+Arroto: refrigerante, falta de educação, gás
+Pum: fedor, feijão, silencioso
+Ronco: dormir, barulho, casal
+Tosse: xarope, gripe, seca
+Cócegas: rir, barriga, pena
+Arrepio: frio, medo, música
+Batimento cardíaco: ritmo, tum tum, corrida
+Respiração: yoga, ar, fundo
+Digestão: depois do almoço, preguiça, comida
+DNA: teste, família, espiral
+Glóbulo vermelho: oxigênio, sangue, anemia
+Plaqueta: coagular, dengue, sangue
+Hormônio: adolescência, TPM, glândula
+Adrenalina: montanha-russa, perigo, paraquedas
+Dente de leite: fada, cair, infância
+Dente do siso: juízo, cirurgia, inchaço
+Cárie: açúcar, dentista, buraco
+Aparelho nos dentes: ferrinho, borrachinha, adolescente
+Íris: cor, olho, anel
+Pupila: dilatar, preta, luz
+Retina: olho, imagem, fundo
+Córnea: transplante, lente, olho
+Axila: desodorante, cheiro, depilar
+Virilha: depilação, biquíni, jogador
+Calo: sapato apertado, violão, pé
+Cicatriz: história, corte, pirata
+Hematoma: roxo, pancada, gelo
+Bolha no pé: tênis novo, caminhada, furar
+Cãibra: banana, natação, noite
+Torcicolo: travesseiro, dormir mal, pescoço
+Enxaqueca: escuro, silêncio, dor
+Febre: termômetro, testa, compressa
+Resfriado: sopa, nariz, lenço
+Alergia: camarão, poeira, coçar
+Coceira: mosquito, alergia, unha
+Careca: brilho, boné, peruca
+Topete: Elvis, gel, vento
+Franja: testa, arrependimento, corte
+Trança: Rapunzel, três partes, penteado
+Rabo de cavalo: elástico, preso, academia
+Coque: bailarina, preso, grampo
+Impressão digital: polícia, celular, dedo
+Esqueleto: Halloween, ossos, raio X
+Sistema nervoso: cérebro, estresse, comando
+Glândula: hormônio, suor, produzir
+Mandíbula: mastigar, tubarão, queixo
+Maçã do rosto: blush, sorriso, bochecha
+Ponta do nariz: palhaço, equilíbrio, gelada
+Lóbulo da orelha: brinco, furo, molinho
+`,
 };
 
 // Dicas vagas, que servem para quase tudo da categoria (o intruso bot se esconde com elas)
@@ -620,6 +772,7 @@ const VAGAS = {
   'Animais': ['natureza', 'bicho', 'zoológico', 'filhote', 'selvagem', 'pelo', 'patas', 'floresta', 'fofo', 'come muito'],
   'Objetos': ['casa', 'útil', 'guardar', 'todo dia', 'loja', 'usar', 'mão', 'comprar', 'gaveta', 'presente'],
   'Profissões': ['trabalho', 'salário', 'uniforme', 'emprego', 'faculdade', 'carreira', 'chefe', 'dia a dia', 'cliente', 'escritório'],
+  'Corpo humano': ['médico', 'todo mundo tem', 'saúde', 'pele', 'doer', 'cuidar', 'espelho', 'anatomia', 'hospital', 'mexer'],
 };
 
 const DICAS = {};

@@ -358,6 +358,8 @@ const imps = (ps) => ps.filter((p) => p.v.role === 'impostor');
   await test('bots dão dicas ligadas à palavra (categorias que eles conhecem)', async () => {
     const D = require('../intruso/dicas-bots'); const W = require('../public/intruso/words');
     for (const c of D.categorias) assert.deepStrictEqual(Object.keys(D.DICAS[c]).sort(), [...W[c]].sort(), `${c}: uma linha por palavra`);
+    { const { entrega } = require('../intruso/texto');   // toda palavra precisa de ao menos 2 dicas que cabem e não entregam
+      for (const c of D.categorias) for (const [w, ds] of Object.entries(D.DICAS[c])) assert.ok(ds.filter((d) => d.length <= 24 && !entrega(d, w, W[c])).length >= 2, `${w}: ${ds}`); }
     const c = await post('/intruso/api/create', { name: 'Gente' }); const h = new P('Gente', c.code, c.pid); await h.connect();
     for (let i = 0; i < 3; i++) await h.act({ type: 'addBot' });
     await h.act({ type: 'settings', key: 'clueSecs', value: 10 });
