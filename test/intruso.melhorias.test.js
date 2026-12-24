@@ -199,6 +199,15 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     await sleep(30 * 40 + 100); assert.strictEqual(sala(ps).phase, 'vote', 'o prazo antigo não vale mais');
   });
 
+  await test('passar a coroa: só o anfitrião, para humano conectado', async () => {
+    const ps = await room(3); await ps[0].act('addBot'); await sleep(20);
+    const bot = sala(ps).players.find((p) => p.bot);
+    assert.strictEqual((await ps[1].act('coroa', { id: ps[1].pid })).s, 400);
+    assert.strictEqual((await ps[0].act('coroa', { id: bot.id })).s, 400);
+    assert.strictEqual((await ps[0].act('coroa', { id: ps[2].pid })).s, 200);
+    assert.strictEqual(sala(ps).hostId, ps[2].pid); assert.strictEqual((await ps[2].act('start')).s, 200);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

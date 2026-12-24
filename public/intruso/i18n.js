@@ -451,6 +451,9 @@ const I18N = (() => {
     '⏱ Mais 30 s': ['⏱ 30 more sec', '⏱ 30 s más'],
     'Só o anfitrião dá mais tempo, com o relógio andando.': ['Only the host can add time, while the clock is running.', 'Solo el anfitrión da más tiempo, con el reloj en marcha.'],
     'Já demos bastante tempo extra.': ['That’s enough extra time.', 'Ya dimos bastante tiempo extra.'],
+    'Passar a coroa de anfitrião': ['Hand over the host crown', 'Pasar la corona de anfitrión'],
+    'Escolha alguém que esteja conectado.': ['Pick someone who is online.', 'Elige a alguien conectado.'],
+    'Só o anfitrião passa a coroa.': ['Only the host can hand over the crown.', 'Solo el anfitrión pasa la corona.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
@@ -534,6 +537,7 @@ const I18N = (() => {
     [/^🎲 Prenda para (.+?): (.+)$/, (m) => `🎲 Forfeit for ${m[1]}: ${m[2]}`, (m) => `🎲 Prenda para ${m[1]}: ${m[2]}`],
     [/^✨ Sala premium(.*)\. Pacotes extras liberados\.$/, (m) => `✨ Premium room${m[1].replace(': presente de ', ': gift from ')}. Extra packs unlocked.`, (m) => `✨ Sala premium${m[1].replace(': presente de ', ': regalo de ')}. Paquetes extra desbloqueados.`],
     [/^🎉 Passe da Noite \(24h\) · (.+)$/, (m) => `🎉 Party Pass (24h) · ${m[1]}`, (m) => `🎉 Pase de la Noche (24h) · ${m[1]}`],
+    [/^(.+) agora é o anfitrião\.$/, (m) => `${m[1]} is the host now.`, (m) => `${m[1]} ahora es el anfitrión.`],
     // modo 1 celular
     [/^Jogadores \((\d+) de (\d+)\)$/, (m) => `Players (${m[1]} of ${m[2]})`, (m) => `Jugadores (${m[1]} de ${m[2]})`],
     [/^Sou (.+)$/, (m) => `I’m ${m[1]}`, (m) => `Soy ${m[1]}`],

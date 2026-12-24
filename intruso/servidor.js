@@ -794,6 +794,14 @@ function act(room, player, body) {
       room.turn++;
       break;
     }
+    case 'coroa': {   // passa o comando da sala para outra pessoa
+      const novo = findPlayer(room, body.id);
+      if (!isHost) fail('Só o anfitrião passa a coroa.');
+      if (!novo || novo === player || novo.bot || !novo.res) fail('Escolha alguém que esteja conectado.');
+      room.hostId = novo.id;
+      room.coroaDe = null;
+      break;
+    }
     case 'maisTempo': {   // a conversa está boa: +30 s, até 3 vezes por vez/votação
       if (!isHost || !['clues', 'vote'].includes(room.phase) || !room.deadline) fail('Só o anfitrião dá mais tempo, com o relógio andando.');
       if (room.extraKey !== room.armKey) { room.extraKey = room.armKey; room.extras = 0; }

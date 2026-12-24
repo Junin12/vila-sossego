@@ -697,6 +697,7 @@ function lobbyScreen() {
           : h('p', { class: 'hint' }, '🔒 Pacotes extras: no app, com o Passe da Noite ou presenteando a sala.'),
       s.category === CUSTOM_CAT ? customPanel() : null),
     h('section', { class: 'panel flat' }, h('h2', {}, 'Ajustes da partida'), settingsPanel(true)),
+    coroaPanel(),
     host
       ? h('div', { class: 'startbar' }, h('button', { class: 'btn primary', type: 'button', 'data-act': 'start', disabled: need > 0 || (s.category === CUSTOM_CAT && s.customCount < s.customMin) },
           need > 0 ? `Faltam ${need} ${need === 1 ? 'jogador' : 'jogadores'}`
@@ -983,6 +984,7 @@ function resultScreen() {
       ? [h('button', { class: 'btn', type: 'button', 'data-act': 'toggleTimes', 'aria-expanded': String(showTimes) }, showTimes ? 'Fechar ajuste de tempos' : 'Ajustar tempos da próxima rodada'),
         showTimes ? h('section', { class: 'panel flat' }, settingsPanel(false)) : null,
         kickPanel(),
+        coroaPanel(),
         h('button', { class: 'btn primary', type: 'button', 'data-act': 'next' }, r.last ? 'Ver resultado final' : `Próxima rodada (${s.matchRound + 1} de ${s.settings.total})`)]
       : h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`));
 }
@@ -994,6 +996,13 @@ function kickPanel() {
   return h('details', { class: 'panel flat kicks', 'data-key': 'kicks' }, h('summary', {}, 'Tirar alguém da sala'),
     h('div', { class: 'chips' }, outros.map((p) => h('button', { class: 'btn small', type: 'button', 'data-act': 'kick', 'data-id': p.id, 'data-key': 'k' + p.id,
       'aria-label': `Tirar ${p.name}` }, av(p.avatar, 24), ` ${p.name} ×`))));
+}
+
+function coroaPanel() {
+  const outros = state.players.filter((p) => p.id !== state.you && !p.bot && p.online);
+  if (!isHost() || !outros.length) return null;
+  return h('details', { class: 'panel flat kicks', 'data-key': 'coroa' }, h('summary', {}, 'Passar a coroa de anfitrião'),
+    h('div', { class: 'chips' }, outros.map((p) => h('button', { class: 'btn small', type: 'button', 'data-act': 'coroa', 'data-id': p.id, 'data-key': 'co' + p.id }, av(p.avatar, 24), h('span', { 'data-raw': '' }, p.name)))));
 }
 
 const AWARDS = [
@@ -1195,6 +1204,7 @@ const ACT = {
   start: () => { Snd.unlock(); act('start'); },
   skip: () => act('skip'),
   pausar: () => act('pausar'),
+  coroa: (el) => { const n = P(el.dataset.id).name; act('coroa', { id: el.dataset.id }).then((r) => { if (r) toast(`${n} agora é o anfitrião.`, true); }); },
   maisTempo: () => act('maisTempo'),
   skipTurn: () => act('skipTurn'),
   endVote: () => act('endVote'),
