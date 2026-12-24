@@ -299,6 +299,23 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.ok(certos > 250 && certos < 350, 'acerta ~3 em 4: ' + certos);
   });
 
+  await test('bots dão dicas de verdade em inglês e espanhol', async () => {
+    const D = require('../intruso/dicas-bots'), { entrega } = require('../intruso/texto');
+    for (const lang of ['en', 'es']) {
+      const b = D.por(lang), W = require('../public/intruso/words-' + lang);
+      for (const c of b.categorias) {
+        assert.deepStrictEqual(Object.keys(b.DICAS[c]).sort(), [...W[c]].sort(), `${lang} ${c}`); assert.strictEqual(b.VAGAS[c].length, 10);
+        for (const [w, ds] of Object.entries(b.DICAS[c])) assert.ok(ds.filter((d) => d.length <= 24 && !entrega(d, w, W[c])).length >= 2, `${w}: ${ds}`);
+      }
+      const ps = await room(1, { lang, clueSecs: 0 }); for (let i = 0; i < 3; i++) await ps[0].act('addBot');
+      await comecar(ps); const r = sala(ps); assert.ok(b.categorias.includes(r.wordCategory), r.wordCategory);
+      for (let i = 0; i < 200 && r.phase === 'clues'; i++) { if (r.order[r.turn % 4] === ps[0].pid) await ps[0].act('skipTurn'); await sleep(10); }
+      const bons = r.clues.filter((c) => c.pid !== ps[0].pid);
+      assert.ok(bons.length === 6 && bons.every((c) => b.ligadas(r.word).includes(c.text) || b.VAGAS[r.wordCategory].includes(c.text)), JSON.stringify([r.word, bons]));
+      await ps[0].act('sair');
+    }
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

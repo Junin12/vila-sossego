@@ -136,13 +136,14 @@ const pares = (room) => PAIRS_LANG[room.settings.lang] || PAIRS;
 const categorias = (room) => Object.keys(banco(room)).filter((c) => (!room.settings.familia || !FORA_FAMILIA.has(c)) && (room.premium > Date.now() || !PREMIUM_CATS.has(c)));
 const vivos = (room) => room.roster.filter((id) => !room.out.includes(id));
 const faltamVotar = (room) => rosterOnline(room).filter((id) => !room.out.includes(id) && !room.votes[id]).map((id) => findPlayer(room, id));
+const dicasBots = (room) => DICAS_BOTS.por(room.settings.lang);
 const pergunta = (room) => room.kind === 'pergunta';
 const misturaValida = (room) => room.mistura.filter((c) => categorias(room).includes(c));   // o Modo Família ou o fim do passe podem tirar alguma
 // "Todas" com bots na sala: sorteia entre as categorias que os bots conhecem (as dicas deles fazem sentido)
 function catsDaRodada(room) {
   const todas = categorias(room);
-  if (room.settings.lang !== 'pt' || !room.players.some((p) => p.bot)) return todas;
-  const conhecidas = todas.filter((c) => DICAS_BOTS.categorias.includes(c));
+  if (!room.players.some((p) => p.bot)) return todas;
+  const conhecidas = todas.filter((c) => dicasBots(room).categorias.includes(c));
   return conhecidas.length ? conhecidas : todas;
 }
 
@@ -521,10 +522,10 @@ function botClue(room, p) {
   const dada = (d) => room.clues.some((c) => forma(c.text) === forma(d));
   // dica ligada à própria palavra (turma, ou intruso da palavra parecida); intruso sem palavra: dica vaga da categoria
   // (quando as ligadas acabam, a turma também passa para as vagas)
-  const vagas = DICAS_BOTS.VAGAS[room.wordCategory] || [];
+  const vagas = dicasBots(room).VAGAS[room.wordCategory] || [];
   const ok = (d) => !dada(d) && !entrega(d, room.word, todas) && !entrega(d, own || '', todas);
-  const ligadas = (own ? DICAS_BOTS.ligadas(own) : []).filter(ok);
-  const boas = ligadas.length ? ligadas : (own && !DICAS_BOTS.ligadas(own).length ? [] : vagas.filter(ok));
+  const ligadas = (own ? dicasBots(room).ligadas(own) : []).filter(ok);
+  const boas = ligadas.length ? ligadas : (own && !dicasBots(room).ligadas(own).length ? [] : vagas.filter(ok));
   if (boas.length) return clean(pick(boas), 24);
   const lista = todas.filter((w) => !entrega(w, own || '', todas) && !entrega(w, room.word, todas) && !room.clues.some((c) => c.text === w));
   return clean(lista.length ? pick(lista) : 'hmm', 24);
@@ -533,7 +534,7 @@ function botClue(room, p) {
 function botPalpite(room) {
   const lista = room.possible || listaDaRodada(room);
   const dicas = new Set(room.clues.filter((c) => !c.draw && !SEM_DICA.has(c.text) && !room.impostorIds.includes(c.pid)).map((c) => forma(c.text)));
-  const nota = (w) => DICAS_BOTS.ligadas(w).filter((d) => dicas.has(forma(d))).length;
+  const nota = (w) => dicasBots(room).ligadas(w).filter((d) => dicas.has(forma(d))).length;
   const top = Math.max(0, ...lista.map(nota));
   const boas = top && crypto.randomInt(4) ? lista.filter((w) => nota(w) === top) : lista;
   return pick(boas.length ? boas : ['hmm']);
@@ -563,7 +564,7 @@ function desconfiado(room, p, others) {
   const chave = `${room.matchRound}|${room.voltas}|${p.id}`;
   if (p.descKey === chave) return p.desc;
   p.descKey = chave; p.desc = null;
-  const ligadas = new Set(DICAS_BOTS.ligadas(p.id === room.brancoId ? '' : room.word).map(forma));
+  const ligadas = new Set(dicasBots(room).ligadas(p.id === room.brancoId ? '' : room.word).map(forma));
   if (!ligadas.size || crypto.randomInt(2)) return null;
   const fora = (id) => room.clues.filter((c) => c.pid === id && !c.draw && !SEM_DICA.has(c.text) && !ligadas.has(forma(c.text))).length;
   const notas = others.map((id) => [id, fora(id)]).sort((a, b) => b[1] - a[1]);

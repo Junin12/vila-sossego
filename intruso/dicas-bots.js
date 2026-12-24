@@ -1,5 +1,5 @@
 'use strict';
-// Dicas dos bots do Intruso: palavras ligadas a cada palavra do jogo (só em português, nas categorias mais jogadas).
+// Dicas dos bots do Intruso: palavras ligadas a cada palavra do jogo (português aqui; inglês e espanhol em dicas-bots-idiomas.js).
 // Bot da turma dá uma dica ligada à palavra; bot intruso (que só sabe a categoria) dá uma dica vaga da categoria.
 // Formato: uma linha por palavra, "Palavra: dica, dica, dica". Fica só no servidor (não vai para o celular).
 
@@ -775,19 +775,26 @@ const VAGAS = {
   'Corpo humano': ['médico', 'todo mundo tem', 'saúde', 'pele', 'doer', 'cuidar', 'espelho', 'anatomia', 'hospital', 'mexer'],
 };
 
-const DICAS = {};
-for (const [cat, txt] of Object.entries(TEXTO)) {
-  DICAS[cat] = {};
-  for (const linha of txt.split('\n')) {
-    const i = linha.indexOf(':');
-    if (i > 0) DICAS[cat][linha.slice(0, i).trim()] = linha.slice(i + 1).split(',').map((d) => d.trim()).filter(Boolean);
+function ler(texto) {
+  const dicas = {};
+  for (const [cat, txt] of Object.entries(texto)) {
+    dicas[cat] = {};
+    for (const linha of txt.split('\n')) {
+      const i = linha.indexOf(':');
+      if (i > 0) dicas[cat][linha.slice(0, i).trim()] = linha.slice(i + 1).split(',').map((d) => d.trim()).filter(Boolean);
+    }
   }
+  return dicas;
 }
 
-// Dicas ligadas a uma palavra (procura em todas as categorias; vazio quando o bot não conhece a palavra)
-function ligadas(palavra) {
-  for (const cat of Object.values(DICAS)) if (cat[palavra]) return cat[palavra];
-  return [];
+// banco de um idioma: { DICAS, VAGAS, categorias, ligadas(palavra) }; ligadas é vazio quando o bot não conhece a palavra
+function banco(texto, vagas) {
+  const DICAS = ler(texto);
+  return { DICAS, VAGAS: vagas, categorias: Object.keys(DICAS),
+    ligadas(palavra) { for (const cat of Object.values(DICAS)) if (cat[palavra]) return cat[palavra]; return []; } };
 }
+const OUTROS = require('./dicas-bots-idiomas');
+const PT = banco(TEXTO, VAGAS);
+const IDIOMAS = { pt: PT, en: banco(OUTROS.TEXTO.en, OUTROS.VAGAS.en), es: banco(OUTROS.TEXTO.es, OUTROS.VAGAS.es) };
 
-module.exports = { DICAS, VAGAS, ligadas, categorias: Object.keys(DICAS) };
+module.exports = { ...PT, por: (lang) => IDIOMAS[lang] || PT };
