@@ -58,7 +58,15 @@ function locNewRound() {
   loc.round++;
   const quantos = loc.dois && loc.names.length >= LOC_DOIS_DE ? 2 : 1, urna = loc.names.map((_, i) => i);
   loc.imps = [];
-  while (loc.imps.length < quantos) loc.imps.push(urna.splice(rnd(urna.length), 1)[0]);
+  // sorteio justo (como nas salas): quem acabou de ser intruso tem menos chance de repetir, mas pode
+  const seg = loc.seguidas && loc.seguidas.length === loc.names.length ? loc.seguidas : loc.names.map(() => 0);
+  const peso = (i) => (seg[i] >= 2 ? 0.15 : seg[i] === 1 ? 0.5 : 1);
+  while (loc.imps.length < quantos) {
+    let r = Math.random() * urna.reduce((t, i) => t + peso(i), 0), k = urna.findIndex((i) => (r -= peso(i)) < 0);
+    if (k < 0) k = urna.length - 1;
+    loc.imps.push(urna.splice(k, 1)[0]);
+  }
+  loc.seguidas = seg.map((v, i) => (loc.imps.includes(i) ? v + 1 : 0));
   loc.votos = [];
   loc.starter = rnd(loc.names.length);
   Object.assign(loc, { step: 'pass', passIdx: 0, peek: false, reason: null, showWord: false, delta: null });
@@ -269,7 +277,8 @@ function locFinal() {
 }
 
 const LOCAL_STEPS = { setup: locSetup, pass: locPass, talk: locTalk, rever: locRever, vote: locVote, guess: locGuess, result: locResult, final: locFinal };
-function localScreen() { return (LOCAL_STEPS[loc.step] || locSetup)(); }
+// durante a partida a tela não apaga: o celular fica na mesa, na conversa
+function localScreen() { if (loc.step === 'setup' || loc.step === 'final') TelaAcesa.desligar(); else TelaAcesa.ligar(); return (LOCAL_STEPS[loc.step] || locSetup)(); }
 
 const locDo = (fn) => (el) => { fn(el); saveLoc(); window.scrollTo(0, 0); render(); };
 Object.assign(ACT, {
@@ -279,7 +288,7 @@ Object.assign(ACT, {
   locMimica: (el) => { loc.mimica = el.dataset.v === '1'; saveLoc(); render(); },
   locTotal: (el) => { loc.total = Number(el.dataset.v); saveLoc(); render(); },
   locMins: (el) => { loc.mins = Number(el.dataset.v); saveLoc(); render(); },
-  locStart: locDo(() => { Snd.unlock(); loc.scores = loc.names.map(() => 0); loc.round = 0; locNewRound(); Snd.pop(); }),
+  locStart: locDo(() => { Snd.unlock(); loc.scores = loc.names.map(() => 0); loc.round = 0; loc.seguidas = null; locNewRound(); Snd.pop(); }),
   locPeek: (el) => { loc.peek = true; saveLoc(); Snd.pop(); render(); },
   locNext: locDo(() => { if (loc.passIdx < loc.names.length - 1) { loc.passIdx++; loc.peek = false; } else { loc.step = 'talk'; loc.avisou = false; loc.fim = loc.mins ? Date.now() + loc.mins * 60000 : 0; Snd.turn(); } }),
   locRever: locDo(() => { loc.step = 'rever'; loc.reverIdx = null; }),

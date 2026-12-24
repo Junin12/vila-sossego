@@ -1400,7 +1400,7 @@ const ACT = {
   rank: () => { tab = 'rank'; window.scrollTo(0, 0); loadBoard(); },
   local: () => { tab = 'local'; window.scrollTo(0, 0); render(); },
   semConvite: () => { convite = null; infoSala = null; pickerOpen = false; history.replaceState(null, '', location.pathname); render(); },
-  home: () => { tab = 'home'; window.scrollTo(0, 0); render(); },
+  home: () => { TelaAcesa.desligar(); tab = 'home'; window.scrollTo(0, 0); render(); },
   leave: () => {
     if (state && state.phase !== 'lobby' && state.phase !== 'final' && !confirm(I18N.tr('Sair da sala? Você deixa esta partida.'))) return;
     const wasFinal = state && state.phase === 'final';
