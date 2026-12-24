@@ -92,6 +92,14 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.ok(sala(ps).turn >= 1, 'passou a vez'); assert.strictEqual(sala(ps).clues[0].text, '—');
   });
 
+  await test('anfitrião que cai passa a coroa e a recebe de volta quando retorna', async () => {
+    const ps = await room(3); await comecar(ps);
+    ps[0].drop(); await sleep(200);
+    assert.strictEqual(sala(ps).hostId, ps[0].pid, 'ainda na tolerância');
+    await sleep(400); assert.notStrictEqual(sala(ps).hostId, ps[0].pid, 'coroa passou');
+    await ps[0].connect(); assert.strictEqual(sala(ps).hostId, ps[0].pid, 'coroa voltou');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

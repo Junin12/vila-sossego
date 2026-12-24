@@ -106,7 +106,7 @@ function makeRoom(host) {
     code: newCode(), hostId: host.id, players: [host], phase: 'lobby', category: 'Todas',
     settings: { total: 5, clueSecs: 30, voteSecs: 60, mode: 0, accomplice: 0, familia: 0, draw: 0, teams: 0, branco: 0, elim: 0, nenhum: 0, lista: 0, lang: 'pt' },
     matchRound: 0, customWords: [], kind: 'palavra', brancoId: null, out: [], lastOut: null, voltas: 0, laps: CLUE_LAPS, lapBase: 0, possible: null, botFalou: {},
-    tvs: new Set(), festa: null, prenda: null, next: null, botTimers: [], botKey: '', premium: 0, presenteDe: null,
+    tvs: new Set(), festa: null, prenda: null, next: null, coroaDe: null, botTimers: [], botKey: '', premium: 0, presenteDe: null,
     usedWords: new Set(), wordCategory: null, word: null, altWord: null, impostorIds: [], accompliceId: null, roster: [], order: [], turn: 0,
     clues: [], votes: {}, guesses: {}, chat: [], reactions: [], reactSeq: 0, result: null, awards: null,
     deadline: 0, timer: null, armKey: '', turnStart: 0, lastActive: Date.now(),
@@ -849,7 +849,7 @@ function onDisconnect(room, player) {
     if (player.res || rooms.get(room.code) !== room || !room.players.includes(player)) return;
     player.caiu = 0;
     if (room.phase !== 'lobby') settle(room);
-    if (room.hostId === player.id && connected(room).length) room.hostId = connected(room)[0].id;
+    if (room.hostId === player.id && connected(room).length) { room.coroaDe = room.coroaDe || player.id; room.hostId = connected(room)[0].id; }
     broadcast(room);
   }, QUEDA_MS);
   broadcast(room);
@@ -900,6 +900,7 @@ async function handle(req, res, url, sub, readJson) {
     clearTimeout(player.timer);
     clearTimeout(player.queda);
     player.caiu = 0;
+    if (room.coroaDe === player.id) { room.hostId = player.id; room.coroaDe = null; }   // o anfitrião que caiu volta como anfitrião
     if (player.res) player.res.end();           // substitui conexão antiga (ex.: aba duplicada)
     player.res = res;
     const beat = setInterval(() => res.write(': ping\n\n'), 20000);
