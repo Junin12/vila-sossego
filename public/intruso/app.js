@@ -254,7 +254,7 @@ function leave() {
   clearTimeout(rv && rv.timer); rv = null;
   TelaAcesa.desligar();
   ls.del('intruso-sessao');
-  session = null; state = null; tab = 'home'; mudos.clear();
+  session = null; state = null; tab = 'home'; convite = null; mudos.clear();
   history.replaceState(null, '', location.pathname);
   render();
 }
@@ -607,6 +607,25 @@ function homeScreen() {
       h('span', {}, h('small', {}, 'Também na Vila Sossego'), h('b', {}, 'Cara de Pau')), h('span', { class: 'vp-go' }, '→')),
     NO_APP || I18N.lang !== 'pt' ? null : h('a', { class: 'other', href: '../ninguem-dorme/' }, h('span', { class: 'oe' }, '🌙'),
       h('span', {}, h('small', {}, 'Também na Vila Sossego'), h('b', {}, 'Ninguém Dorme')), h('span', { class: 'vp-go' }, '→')));
+}
+
+// Chegou por um link de convite: só o que precisa para entrar, com a sala já preenchida
+const salaDoLink = () => (new URLSearchParams(location.search).get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+let convite = salaDoLink().length === 4 ? salaDoLink() : null;
+function conviteScreen() {
+  const nameIn = h('input', { id: 'nome', maxlength: 14, autocomplete: 'nickname', placeholder: 'Como te chamam?', enterkeyhint: 'go' });
+  nameIn.value = ls.get('intruso-nome') || '';
+  return h('div', { class: 'screen convite', 'data-screen': 'convite' },
+    h('div', { class: 'hero' }, h('p', { class: 'sub' }, 'Você foi convidado para a sala'),
+      h('div', { class: 'code', role: 'img', 'aria-label': 'Código ' + convite.split('').join(' ') }, convite.split('').map((c, i) => h('span', { 'data-key': 'c' + i }, c)))),
+    h('form', { class: 'panel', 'data-form': 'convite' },
+      h('div', { class: 'quem' }, h('button', { type: 'button', class: 'avtroca', 'data-act': 'togglePicker', 'aria-expanded': String(pickerOpen), 'aria-label': 'Trocar meu personagem' }, av(myAvatar, 64), h('span', { class: 'lockbadge' }, icon('edit'))),
+        h('div', { class: 'grow' }, h('label', { for: 'nome' }, 'Seu nome'), nameIn)),
+      pickerOpen ? avatarGrid('homeAvatar', myAvatar, new Set()) : null,
+      h('button', { class: 'btn primary', type: 'submit' }, 'Entrar na sala')),
+    h('p', { class: 'lead' }, 'Todo mundo recebe a mesma palavra, menos um. Descubra quem está blefando.'),
+    appBanner(),
+    h('button', { class: 'btn ghost', type: 'button', 'data-act': 'semConvite' }, 'Não quero entrar, ver a tela inicial'));
 }
 
 // No navegador de um Android: convite para abrir a sala no app (ou baixar). O link intent:// cai na loja se o app não estiver instalado.
@@ -1165,7 +1184,7 @@ function buildHeader() {
 function render() {
   morph(document.getElementById('top'), I18N.traduzir(buildHeader()));
   const next = I18N.traduzir(state ? SCREENS[state.phase]()
-    : (tab === 'profile' ? profileScreen() : tab === 'rank' ? rankScreen() : tab === 'local' ? localScreen() : homeScreen()));
+    : (tab === 'profile' ? profileScreen() : tab === 'rank' ? rankScreen() : tab === 'local' ? localScreen() : convite ? conviteScreen() : homeScreen()));
   const pausa = pausaPanel();   // fora da tela do jogo: não atrapalha o campo que a pessoa está digitando
   document.getElementById('aviso').replaceChildren(...(pausa ? [I18N.traduzir(pausa)] : []));
   const cur = view.firstElementChild;
@@ -1230,7 +1249,7 @@ const ACT = {
   homeAvatar: (el) => {
     const i = Number(el.dataset.i);
     if (!Profile.unlocked(prof, i)) { const u = Profile.UNLOCKS.find((x) => x.i === i); toast(`${AVATARS[i].name}: ${u.req} para liberar.`); return; }
-    myAvatar = i; ls.set('intruso-avatar', myAvatar); render();
+    myAvatar = i; pickerOpen = false; ls.set('intruso-avatar', myAvatar); render();
   },
   create: () => enter('api/create', {}),
   share: shareLink,
@@ -1309,6 +1328,7 @@ const ACT = {
   signOut: () => Cloud.signOut().then(() => toast('Você saiu da conta.', true)),
   rank: () => { tab = 'rank'; window.scrollTo(0, 0); loadBoard(); },
   local: () => { tab = 'local'; window.scrollTo(0, 0); render(); },
+  semConvite: () => { convite = null; pickerOpen = false; history.replaceState(null, '', location.pathname); render(); },
   home: () => { tab = 'home'; window.scrollTo(0, 0); render(); },
   leave: () => {
     if (state && state.phase !== 'lobby' && state.phase !== 'final' && !confirm(I18N.tr('Sair da sala? Você deixa esta partida.'))) return;
@@ -1320,6 +1340,7 @@ const ACT = {
 };
 
 const FORM = {
+  convite: () => enter('api/join', { code: convite }),
   join: (f) => {
     const code = f.elements.codigo.value.trim();
     if (code.length !== 4) { toast('O código tem 4 letras.'); f.elements.codigo.focus(); return; }

@@ -477,6 +477,9 @@ const I18N = (() => {
     '✓ Pronto, misturar essas': ['✓ Done, mix these', '✓ Listo, mezclar estas'],
     'Toque em todas as categorias que quer na partida. Cada rodada sorteia uma delas.': ['Tap every category you want in the match. Each round draws one of them.', 'Toca todas las categorías que quieras. Cada ronda sortea una de ellas.'],
     'Mistura': ['Mix', 'Mezcla'],
+    'Você foi convidado para a sala': ['You were invited to room', 'Te invitaron a la sala'],
+    'Entrar na sala': ['Join the room', 'Entrar a la sala'],
+    'Não quero entrar, ver a tela inicial': ['Not now, show the home screen', 'Ahora no, ver la pantalla inicial'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
