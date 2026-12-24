@@ -109,6 +109,10 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual((await j('code=0000')).s, 404);
   });
 
+  await test('servidor manda sinal de vida para o jogo perceber conexão morta', async () => {
+    const ps = await room(3); assert.ok(ps.every((p) => p.eventos.includes('ping')));
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

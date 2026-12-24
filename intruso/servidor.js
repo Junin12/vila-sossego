@@ -910,7 +910,8 @@ async function handle(req, res, url, sub, readJson) {
     if (room.coroaDe === player.id) { room.hostId = player.id; room.coroaDe = null; }   // o anfitrião que caiu volta como anfitrião
     if (player.res) player.res.end();           // substitui conexão antiga (ex.: aba duplicada)
     player.res = res;
-    const beat = setInterval(() => res.write(': ping\n\n'), 20000);
+    res.write('event: ping\ndata: 1\n\n');
+    const beat = setInterval(() => res.write('event: ping\ndata: 1\n\n'), 20000);   // o jogo percebe quando o sinal some
     req.on('close', () => {
       clearInterval(beat);
       if (player.res === res) { player.res = null; if (rooms.has(room.code)) onDisconnect(room, player); }

@@ -198,13 +198,27 @@ if (NO_APP) fetch(API.replace(/intruso\/$/, 'healthz'), { cache: 'no-store' }).c
 
 const act = (type, extra) => api('api/act', { code: session.code, pid: session.pid, type, ...extra }).catch(() => {});
 
+// Conexão muda: no celular a conexão pode morrer sem avisar (tela bloqueada, troca de Wi-Fi para 4G). O servidor manda sinal a cada 20 s.
+let ultimoSinal = 0, vigiar = false;
+function conferirSinal(limite) {
+  if (!session || !es) return;
+  if (es.readyState === EventSource.CLOSED) { tentativas = 0; religar(); }
+  else if (vigiar && Date.now() - ultimoSinal > limite) { connEl.hidden = false; connect(); }
+}
+setInterval(() => { if (!document.hidden) conferirSinal(50000); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirSinal(22000); });
+window.addEventListener('online', () => conferirSinal(0));
+
 function connect() {
+  ultimoSinal = Date.now();
   if (es) es.close();
   TelaAcesa.ligar();
   FOTO_BASE = `${API}api/foto?code=${encodeURIComponent(session.code)}`;
   es = new EventSource(`${API}api/events?code=${encodeURIComponent(session.code)}&pid=${encodeURIComponent(session.pid)}`);
   es.onopen = () => { connEl.hidden = true; tentativas = 0; };
+  es.addEventListener('ping', () => { ultimoSinal = Date.now(); vigiar = true; });
   es.onmessage = (e) => {
+    ultimoSinal = Date.now();
     const prev = state;
     state = JSON.parse(e.data);
     onState(prev, state);
