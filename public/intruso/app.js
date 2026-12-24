@@ -203,7 +203,7 @@ function connect() {
   TelaAcesa.ligar();
   FOTO_BASE = `${API}api/foto?code=${encodeURIComponent(session.code)}`;
   es = new EventSource(`${API}api/events?code=${encodeURIComponent(session.code)}&pid=${encodeURIComponent(session.pid)}`);
-  es.onopen = () => { connEl.hidden = true; };
+  es.onopen = () => { connEl.hidden = true; tentativas = 0; };
   es.onmessage = (e) => {
     const prev = state;
     state = JSON.parse(e.data);
@@ -211,16 +211,29 @@ function connect() {
     render();
   };
   es.onerror = () => {
-    if (es.readyState === EventSource.CLOSED) {   // o servidor recusou: a sala não existe mais
-      leave(); toast('Essa sala foi encerrada.');
-    } else {
-      connEl.hidden = false;
-    }
+    connEl.hidden = false;
+    if (es.readyState === EventSource.CLOSED) religar();   // o navegador desistiu: ou a sala acabou, ou o servidor está reiniciando
   };
+}
+
+// Só sai da sala quando o servidor diz que ela não existe mais. Erro passageiro (servidor acordando, sem sinal): tenta de novo, cada vez mais espaçado.
+let tentativas = 0, religarTimer = null;
+function religar() {
+  clearTimeout(religarTimer);
+  religarTimer = setTimeout(async () => {
+    if (!session) return;
+    const s = session;
+    let r = null, j = {};
+    try { r = await fetch(`${API}api/sala?code=${encodeURIComponent(s.code)}&pid=${encodeURIComponent(s.pid)}`, { cache: 'no-store' }); j = await r.json(); } catch { r = r && r.status === 404 && j.error ? r : null; }
+    if (session !== s) return;
+    if (r && ((r.status === 404 && j.error) || (r.ok && !j.dentro))) { leave(); toast('Essa sala foi encerrada.'); return; }
+    if (r && r.ok) connect(); else religar();
+  }, Math.min(15000, 500 * 2 ** tentativas++));
 }
 
 function leave() {
   if (es) es.close();
+  clearTimeout(religarTimer); connEl.hidden = true;
   clearTimeout(rv && rv.timer); rv = null;
   TelaAcesa.desligar();
   ls.del('intruso-sessao');

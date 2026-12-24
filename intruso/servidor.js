@@ -891,6 +891,13 @@ async function handle(req, res, url, sub, readJson) {
     res.end(p.foto);
     return null;
   }
+  if (req.method === 'GET' && sub === '/sala') {   // a sala ainda existe? (tela de convite e reconexão)
+    const room = rooms.get(clean(url.searchParams.get('code'), 4).toUpperCase());
+    if (!room) fail('Sala não encontrada.');
+    const anf = findPlayer(room, room.hostId);
+    return { code: room.code, jogadores: room.players.length, max: MAX_PLAYERS, fase: room.phase, anfitriao: anf ? anf.name : '',
+      dentro: !!findPlayer(room, url.searchParams.get('pid')) };
+  }
   if (req.method === 'GET' && sub === '/events') {
     const { room, player } = lookup(url.searchParams.get('code'), url.searchParams.get('pid'));
     res.writeHead(200, {

@@ -100,6 +100,15 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     await ps[0].connect(); assert.strictEqual(sala(ps).hostId, ps[0].pid, 'coroa voltou');
   });
 
+  await test('consulta da sala: existe, quem está dentro, e 404 quando acabou', async () => {
+    const ps = await room(3);
+    const j = async (q) => { const r = await get('/intruso/api/sala?' + q); return { s: r.s, ...JSON.parse(r.b) }; };
+    const a = await j(`code=${ps[0].code.toLowerCase()}&pid=${ps[1].pid}`);
+    assert.deepStrictEqual([a.s, a.jogadores, a.fase, a.anfitriao, a.dentro], [200, 3, 'lobby', 'P1', true]);
+    assert.strictEqual((await j(`code=${ps[0].code}`)).dentro, false);
+    assert.strictEqual((await j('code=0000')).s, 404);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();
