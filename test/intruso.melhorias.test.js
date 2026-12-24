@@ -72,6 +72,15 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual((await get('/healthz')).s, 200);
   });
 
+  await test('telas comprimidas e com ETag (304 quando nada mudou)', async () => {
+    const cru = await get('/intruso/app.js'), gz = await get('/intruso/app.js', { 'Accept-Encoding': 'gzip' });
+    assert.strictEqual(gz.h['content-encoding'], 'gzip'); assert.ok(gz.b.length < cru.b.length / 2);
+    assert.ok(require('zlib').gunzipSync(gz.b).equals(cru.b));
+    const de = await get('/intruso/app.js', { 'If-None-Match': 'W/' + cru.h.etag });
+    assert.strictEqual(de.s, 304); assert.strictEqual(de.b.length, 0);
+    assert.strictEqual((await get('/intruso/nao-existe.js')).s, 404);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();
