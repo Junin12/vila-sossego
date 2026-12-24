@@ -844,6 +844,8 @@ function cluesScreen() {
       h('small', {}, laps > 1 ? `Volta ${volta} de ${laps} · ` : s.voltas ? 'Nova volta · ' : null, ipLabel(s.impostorCount)),
       timerBar('Tempo para a dica')),
     isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(),
+      s.voltas || s.clues.some((c) => !['—', '⏰', '⏭'].includes(c.text)) ? null
+        : h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'trocarPalavra', 'data-key': 'troca' }, perg ? '🔄 Trocar a pergunta' : '🔄 Trocar a palavra'),
       mine ? null : h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'skipTurn', 'data-key': 'skipTurn' }, `⏭ Pular a vez de ${P(cur).name}`)) : null,
     mine && s.settings.draw ? padDesenho() : mine ? h('form', { class: 'panel', 'data-form': 'clue' },
       h('div', {}, h('label', { for: 'dica' }, perg ? 'Sua resposta (curta)' : 'Sua dica (uma palavra)'),
@@ -1205,6 +1207,7 @@ const ACT = {
   skip: () => act('skip'),
   pausar: () => act('pausar'),
   coroa: (el) => { const n = P(el.dataset.id).name; act('coroa', { id: el.dataset.id }).then((r) => { if (r) toast(`${n} agora é o anfitrião.`, true); }); },
+  trocarPalavra: () => act('trocarPalavra').then((r) => { if (r) toast('Sorteando de novo: palavra e intruso novos.', true); }),
   maisTempo: () => act('maisTempo'),
   skipTurn: () => act('skipTurn'),
   endVote: () => act('endVote'),

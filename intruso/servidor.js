@@ -642,7 +642,7 @@ function setSetting(room, key, value) {
   room.settings[key] = value;
 }
 
-const NA_PAUSA_NAO = new Set(['skip', 'skipTurn', 'endVote', 'maisTempo', 'clue', 'vote', 'guess']);
+const NA_PAUSA_NAO = new Set(['skip', 'trocarPalavra', 'skipTurn', 'endVote', 'maisTempo', 'clue', 'vote', 'guess']);
 function act(room, player, body) {
   const isHost = player.id === room.hostId;
   if (room.pausa && NA_PAUSA_NAO.has(body.type)) fail('A partida está pausada.');
@@ -792,6 +792,14 @@ function act(room, player, body) {
       if (room.phase !== 'clues' || !isHost) fail('Só o anfitrião pula a vez de alguém.');
       room.clues.push({ pid: room.order[room.turn % room.order.length], text: '⏭', round: volta(room) });
       room.turn++;
+      break;
+    }
+    case 'trocarPalavra': {   // alguém não conhece a palavra: sorteia tudo de novo, sem gastar a rodada
+      if (!isHost || room.phase !== 'clues') fail('Só o anfitrião troca a palavra, antes da primeira dica.');
+      if (room.clues.some((c) => !SEM_DICA.has(c.text)) || room.voltas) fail('Já saiu dica: agora é ir até o fim.');
+      room.matchRound--;
+      startRound(room);
+      room.armKey = ''; room.botKey = '';
       break;
     }
     case 'coroa': {   // passa o comando da sala para outra pessoa

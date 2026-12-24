@@ -208,6 +208,16 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual(sala(ps).hostId, ps[2].pid); assert.strictEqual((await ps[2].act('start')).s, 200);
   });
 
+  await test('trocar a palavra antes da primeira dica não gasta a rodada', async () => {
+    const ps = await room(3); await comecar(ps);
+    const antes = sala(ps).word;
+    assert.strictEqual((await ps[1].act('trocarPalavra')).s, 400);
+    assert.strictEqual((await ps[0].act('trocarPalavra')).s, 200); await sleep(120);
+    const r = sala(ps); assert.notStrictEqual(r.word, antes); assert.strictEqual(r.matchRound, 1); assert.strictEqual(r.phase, 'clues', 'o relógio do placar rodou');
+    await daVez(ps).act('clue', { text: 'dica' });
+    assert.strictEqual((await ps[0].act('trocarPalavra')).s, 400);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

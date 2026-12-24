@@ -454,6 +454,11 @@ const I18N = (() => {
     'Passar a coroa de anfitrião': ['Hand over the host crown', 'Pasar la corona de anfitrión'],
     'Escolha alguém que esteja conectado.': ['Pick someone who is online.', 'Elige a alguien conectado.'],
     'Só o anfitrião passa a coroa.': ['Only the host can hand over the crown.', 'Solo el anfitrión pasa la corona.'],
+    '🔄 Trocar a palavra': ['🔄 Change the word', '🔄 Cambiar la palabra'],
+    '🔄 Trocar a pergunta': ['🔄 Change the question', '🔄 Cambiar la pregunta'],
+    'Sorteando de novo: palavra e intruso novos.': ['Drawing again: new word and new impostor.', 'Sorteando otra vez: palabra e intruso nuevos.'],
+    'Já saiu dica: agora é ir até o fim.': ['A clue is already out: play it to the end.', 'Ya salió una pista: ahora hasta el final.'],
+    'Só o anfitrião troca a palavra, antes da primeira dica.': ['Only the host can change the word, before the first clue.', 'Solo el anfitrión cambia la palabra, antes de la primera pista.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
