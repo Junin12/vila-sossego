@@ -250,6 +250,15 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     await ps[0].act('rematch'); await comecar(ps); assert.strictEqual(sala(ps).historia.length, 0);
   });
 
+  await test('sorteio justo: repetir intruso é raro, mas possível', async () => {
+    const { sortearPapeis } = require('../intruso/servidor');
+    const players = ['a', 'b', 'c', 'd'].map((id) => ({ id, seguidas: id === 'a' ? 2 : 0 }));
+    const n = { a: 0, b: 0, c: 0, d: 0 };
+    for (let i = 0; i < 6000; i++) { const o = sortearPapeis({ players, roster: ['a', 'b', 'c', 'd'] }); assert.strictEqual(new Set(o).size, 4); n[o[0]]++; }
+    assert.ok(n.a > 100 && n.a < 500, 'quem repetiu 2 vezes: ~5% (' + n.a + '/6000)');
+    for (const k of ['b', 'c', 'd']) assert.ok(n[k] > 1650 && n[k] < 2150, k + ': ' + n[k]);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

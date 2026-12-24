@@ -249,6 +249,27 @@ function pickWord(room) {
   return { cat, word: pair[flip], alt: pair[1 - flip] };
 }
 
+// Sorteio justo: quem foi intruso agora há pouco tem menos chance de ser de novo, e quem está há muito tempo sem ser tem mais.
+// Continua sendo sorteio: ninguém fica impossível, para a mesa não deduzir por eliminação.
+const pesoIntruso = (p, n) => (p.seguidas >= 2 ? 0.15 : p.seguidas === 1 ? 0.5 : (p.semSer || 0) >= n ? 1.8 : 1);
+function sortearPapeis(room) {
+  const urna = room.roster.map((id) => ({ id, peso: pesoIntruso(findPlayer(room, id), room.roster.length) }));
+  const saida = [];
+  while (urna.length) {
+    let r = crypto.randomInt(1e6) / 1e6 * urna.reduce((t, x) => t + x.peso, 0);
+    let i = urna.findIndex((x) => (r -= x.peso) < 0);
+    if (i < 0) i = urna.length - 1;
+    saida.push(urna.splice(i, 1)[0].id);
+  }
+  return saida;
+}
+function anotarPapeis(room) {
+  for (const id of room.roster) {
+    const p = findPlayer(room, id);
+    if (room.impostorIds.includes(id)) { p.seguidas = (p.seguidas || 0) + 1; p.semSer = 0; } else { p.seguidas = 0; p.semSer = (p.semSer || 0) + 1; }
+  }
+}
+
 function startRound(room) {
   room.players = room.players.filter((p) => !p.saiu && (ativo(p) || !p.waiting));
   for (const p of room.players) p.waiting = false;
@@ -265,10 +286,11 @@ function startRound(room) {
   if (branco) k = 2;   // um com a palavra parecida + o Sem-Palavra
   const nenhum = !!s.nenhum && !s.elim && crypto.randomInt(5) === 0;
   if (nenhum) k = 0;
-  const drawn = shuffle(room.roster);
+  const drawn = sortearPapeis(room);
   room.impostorIds = drawn.slice(0, k);
   room.brancoId = branco && !nenhum ? room.impostorIds[1] : null;
   room.accompliceId = k && s.accomplice && room.roster.length >= ACCOMPLICE_FROM ? drawn[k] : null;
+  anotarPapeis(room);
   room.order = shuffle(room.roster);
   room.turn = 0;
   room.out = [];
@@ -1101,4 +1123,4 @@ function abrir(host, festaId) {
   return { code: room.code, pid: player.id };
 }
 
-module.exports = { handle, rooms, abrir, faxina, ligarFesta: (f, n) => { festa = f; nuvem = n || null; } };
+module.exports = { handle, rooms, abrir, faxina, sortearPapeis, ligarFesta: (f, n) => { festa = f; nuvem = n || null; } };
