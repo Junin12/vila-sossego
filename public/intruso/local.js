@@ -8,10 +8,13 @@ const LW = (I18N.lang === 'en' && window.INTRUSO_WORDS_EN) || (I18N.lang === 'es
 const LP = (I18N.lang === 'en' && window.INTRUSO_PAIRS_EN) || (I18N.lang === 'es' && window.INTRUSO_PAIRS_ES) || window.INTRUSO_PAIRS || {};
 const LQ = ((window.INTRUSO_PERGUNTAS || {})[I18N.lang]) || ((window.INTRUSO_PERGUNTAS || {}).pt) || [];
 const LOCAL_MAX = 10;
+const LOC_DOIS_DE = 6;   // com 6 ou mais dá para jogar com 2 intrusos
+const locNomes = (ids) => ids.map((i) => loc.names[i]).join(' e ');
 const rnd = (n) => Math.floor(Math.random() * n);
 
 let loc = (() => { try { return JSON.parse(ls.get(LOCAL_KEY)); } catch { return null; } })();
 if (!loc || !Array.isArray(loc.names)) loc = { step: 'setup', names: [], cat: 'Todas', similar: false, total: 5, used: [] };
+if (!Array.isArray(loc.imps)) loc.imps = Number.isInteger(loc.imp) ? [loc.imp] : [];   // partida salva por versão antiga (um intruso só)
 if (loc.cat !== 'Todas' && !LW[loc.cat]) loc.cat = 'Todas';
 const saveLoc = () => ls.set(LOCAL_KEY, JSON.stringify(loc));
 
@@ -38,7 +41,10 @@ function locNewRound() {
   }
   loc.wordCat = loc.pergunta ? 'Pergunta diferente' : cat;
   loc.round++;
-  loc.imp = rnd(loc.names.length);
+  const quantos = loc.dois && loc.names.length >= LOC_DOIS_DE ? 2 : 1, urna = loc.names.map((_, i) => i);
+  loc.imps = [];
+  while (loc.imps.length < quantos) loc.imps.push(urna.splice(rnd(urna.length), 1)[0]);
+  loc.votos = [];
   loc.starter = rnd(loc.names.length);
   Object.assign(loc, { step: 'pass', passIdx: 0, peek: false, reason: null, showWord: false, delta: null });
 }
@@ -46,10 +52,16 @@ function locNewRound() {
 function locFinish(reason) {
   const impWins = reason !== 'caught';
   loc.reason = reason;
-  loc.delta = loc.names.map((_, i) => (impWins ? (i === loc.imp ? 2 : 0) : (i === loc.imp ? 0 : 1)));
+  loc.delta = loc.names.map((_, i) => (impWins ? (loc.imps.includes(i) ? 2 : 0) : (loc.imps.includes(i) ? 0 : 1)));
   loc.scores = loc.scores.map((v, i) => v + loc.delta[i]);
   loc.step = 'result';
   Snd.win(); burst();
+}
+
+function locApurar(votados) {
+  if (!votados.every((i) => loc.imps.includes(i))) locFinish('escaped');
+  else if (loc.pergunta) locFinish('caught');   // na pergunta não há palavra para chutar
+  else { loc.step = 'guess'; Snd.drum(); }
 }
 
 function locRanking() {
@@ -95,7 +107,9 @@ function locSetup() {
       h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Como dar a dica'),
         h('div', { class: 'chips' }, chip('locMimica', 0, Number(!!loc.mimica), '🗣️ Falando'), chip('locMimica', 1, Number(!!loc.mimica), '🤸 Mímica'))),
       h('p', { class: 'hint' }, loc.mimica ? 'Ninguém fala: cada um faz uma mímica que lembre a palavra. O intruso imita sem saber o que é. Risada garantida!' : 'Cada um fala uma palavra que lembre a sua.'),
-      h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Cronômetro da conversa'),
+      n >= LOC_DOIS_DE ? h('div', { class: 'setrow', 'data-key': 'dois' }, h('p', { class: 'setlbl' }, 'Quantos intrusos'),
+        h('div', { class: 'chips' }, chip('locDois', 0, Number(!!loc.dois), '1 intruso'), chip('locDois', 1, Number(!!loc.dois), '2 intrusos'))) : null,
+      h('div', { class: 'setrow', 'data-key': 'crono' }, h('p', { class: 'setlbl' }, 'Cronômetro da conversa'),
         h('div', { class: 'chips' }, LOC_MINS.map((v) => chip('locMins', v, loc.mins || 0, v ? `${v} min` : 'Sem limite')))),
       h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Tamanho da partida'),
         h('div', { class: 'chips' }, [3, 5, 10, 20].map((v) => chip('locTotal', v, loc.total, `${v} rodadas`))))),
@@ -104,7 +118,7 @@ function locSetup() {
 }
 
 function locPass() {
-  const i = loc.passIdx, name = loc.names[i], last = i === loc.names.length - 1, imp = i === loc.imp;
+  const i = loc.passIdx, name = loc.names[i], last = i === loc.names.length - 1, imp = loc.imps.includes(i), par = loc.imps.filter((x) => x !== i);
   const card = !loc.peek
     ? h('button', { type: 'button', class: 'role hid', 'data-act': 'locPeek' },
       av(i % 12, 64), h('span', { class: 'big' }, `Sou ${name}`), h('span', { class: 'hint' }, loc.pergunta ? 'Toque para ver sua pergunta. Ninguém mais olhando!' : 'Toque para ver sua palavra. Ninguém mais olhando!'))
@@ -113,7 +127,7 @@ function locPass() {
       h('span', { class: 'hint' }, 'O intruso recebeu outra pergunta parecida. Pode ser você! Toque para esconder'))
     : h('div', { class: 'role show ' + (imp && !loc.similar ? 'imp' : 'crew') },
       h('span', { class: 'hint' }, 'Categoria: ' + loc.wordCat),
-      imp && !loc.similar ? [h('span', { class: 'big' }, 'Você é o intruso'), h('span', { class: 'hint' }, 'Descubra a palavra sem se entregar')]
+      imp && !loc.similar ? [h('span', { class: 'big' }, par.length ? 'Você é um dos 2 intrusos' : 'Você é o intruso'), h('span', { class: 'hint' }, par.length ? `Seu parceiro: ${locNomes(par)}` : 'Descubra a palavra sem se entregar')]
         : [h('span', { class: 'hint' }, 'A palavra é'), h('span', { class: 'big', 'data-raw': '' }, imp ? loc.alt : loc.word),
           loc.similar ? h('span', { class: 'hint' }, 'O intruso recebeu uma palavra parecida. Pode ser você!') : null]);
   return locScreen('pass-' + i + (loc.peek ? 'v' : ''),
@@ -158,21 +172,24 @@ function locTalk() {
 }
 
 function locVote() {
+  const dois = loc.imps.length === 2, votos = loc.votos || [];
   return locScreen('vote',
     h('div', { class: 'hero' }, h('h1', {}, 'Em quem a roda votou?'),
-      h('p', { class: 'sub' }, 'No três, todo mundo aponta para quem acha que é o intruso. Toque em quem recebeu mais votos.')),
-    h('div', { class: 'vgrid' }, loc.names.map((name, i) => h('button', { type: 'button', class: 'vcard', 'data-act': 'locVote', 'data-i': i, 'data-key': 'v' + i },
-      av(i % 12, 64), h('span', { class: 'nm' }, name)))),
+      h('p', { class: 'sub' }, dois ? 'No três, todo mundo aponta para quem acha que é um intruso. Toque nos 2 mais votados: a turma precisa pegar os dois.'
+        : 'No três, todo mundo aponta para quem acha que é o intruso. Toque em quem recebeu mais votos.')),
+    h('div', { class: 'vgrid' }, loc.names.map((name, i) => h('button', { type: 'button', class: 'vcard', 'data-act': 'locVote', 'data-i': i, 'data-key': 'v' + i, 'aria-pressed': dois ? String(votos.includes(i)) : null },
+      dois ? h('span', { class: 'tick' }, icon('check')) : null, av(i % 12, 64), h('span', { class: 'nm' }, name)))),
+    dois ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'locVotar2', disabled: votos.length !== 2 }, 'Confirmar os 2 mais votados') : null,
     h('button', { class: 'btn', type: 'button', 'data-act': 'locTie' }, 'Deu empate'),
     quitBtn());
 }
 
 function locGuess() {
-  const name = loc.names[loc.imp];
+  const name = locNomes(loc.imps), dois = loc.imps.length === 2;
   return locScreen('guess' + (loc.showWord ? 'w' : ''),
-    h('section', { class: 'panel accused' }, h('div', { class: 'faces' }, av(loc.imp % 12, 120)),
-      h('h2', {}, `${name} é o intruso!`),
-      h('p', {}, loc.similar ? `${name}, agora você sabe: diga em voz alta qual você acha que é a palavra da turma.`
+    h('section', { class: 'panel accused' }, h('div', { class: 'faces' }, loc.imps.map((i) => av(i % 12, dois ? 96 : 120))),
+      h('h2', {}, dois ? `${name} são os intrusos!` : `${name} é o intruso!`),
+      h('p', {}, dois ? 'Ainda dá para virar: combinem e digam em voz alta um só palpite da palavra da turma.' : loc.similar ? `${name}, agora você sabe: diga em voz alta qual você acha que é a palavra da turma.`
         : `Ainda dá para virar: ${name}, diga em voz alta qual você acha que é a palavra.`),
       loc.showWord ? h('p', { class: 'fact' }, 'A palavra era: ' + loc.word) : null),
     loc.showWord
@@ -184,13 +201,14 @@ function locGuess() {
 }
 
 function locResult() {
-  const impWins = loc.reason !== 'caught', name = loc.names[loc.imp], last = loc.round >= loc.total;
-  const why = { escaped: 'A roda votou na pessoa errada e o intruso escapou.', tie: 'Deu empate e o intruso escapou.',
+  const impWins = loc.reason !== 'caught', dois = loc.imps.length === 2, last = loc.round >= loc.total;
+  const why = dois ? { escaped: 'A roda não pegou os dois: os intrusos escaparam.', tie: 'Deu empate e os intrusos escaparam.', guessed: 'Descobertos, mas acertaram a palavra.',
+    caught: loc.pergunta ? 'Os dois intrusos foram pegos!' : 'Os dois intrusos foram pegos e erraram a palavra.' }[loc.reason] : { escaped: 'A roda votou na pessoa errada e o intruso escapou.', tie: 'Deu empate e o intruso escapou.',
     guessed: 'Descoberto, mas acertou a palavra.', caught: loc.pergunta ? 'O intruso foi pego! A resposta dele não combinou.' : 'Pego e errou a palavra.' }[loc.reason];
   return locScreen('result',
-    h('div', { class: 'banner ' + (impWins ? 'lose' : 'win') }, impWins ? 'O intruso venceu!' : 'A turma venceu!'),
-    h('section', { class: 'reveal' }, h('p', { class: 'sub' }, 'O intruso era'),
-      h('div', { class: 'faces' }, h('div', { class: 'face' }, av(loc.imp % 12, 116), h('p', { class: 'who' }, name))),
+    h('div', { class: 'banner ' + (impWins ? 'lose' : 'win') }, impWins ? (dois ? 'Os intrusos venceram!' : 'O intruso venceu!') : 'A turma venceu!'),
+    h('section', { class: 'reveal' }, h('p', { class: 'sub' }, dois ? 'Os intrusos eram' : 'O intruso era'),
+      h('div', { class: 'faces' }, loc.imps.map((i) => h('div', { class: 'face', 'data-key': 'f' + i }, av(i % 12, dois ? 96 : 116), h('p', { class: 'who' }, loc.names[i])))),
       h('div', { class: 'facts' }, h('span', { class: 'fact' }, (loc.pergunta ? 'Pergunta da turma: ' : loc.alt ? 'Palavra da turma: ' : 'Palavra: ') + loc.word),
         loc.alt ? h('span', { class: 'fact' }, (loc.pergunta ? 'Pergunta do intruso: ' : 'Palavra do intruso: ') + loc.alt) : null),
       h('p', { class: 'sub' }, why)),
@@ -226,10 +244,12 @@ Object.assign(ACT, {
   locNext: locDo(() => { if (loc.passIdx < loc.names.length - 1) { loc.passIdx++; loc.peek = false; } else { loc.step = 'talk'; loc.avisou = false; loc.fim = loc.mins ? Date.now() + loc.mins * 60000 : 0; Snd.turn(); } }),
   locToVote: locDo(() => { loc.step = 'vote'; }),
   locVote: locDo((el) => {
-    if (Number(el.dataset.i) !== loc.imp) locFinish('escaped');
-    else if (loc.pergunta) locFinish('caught');   // na pergunta não há palavra para chutar
-    else { loc.step = 'guess'; Snd.drum(); }
+    const i = Number(el.dataset.i);
+    if (loc.imps.length === 1) { locApurar([i]); return; }
+    loc.votos = loc.votos.includes(i) ? loc.votos.filter((x) => x !== i) : [...loc.votos, i].slice(-2);   // marca até 2
   }),
+  locVotar2: locDo(() => { if (loc.votos.length === 2) locApurar(loc.votos); }),
+  locDois: (el) => { loc.dois = el.dataset.v === '1'; saveLoc(); render(); },
   locTie: locDo(() => locFinish('tie')),
   locShowWord: locDo(() => { loc.showWord = true; }),
   locGuessed: locDo((el) => locFinish(el.dataset.v === '1' ? 'guessed' : 'caught')),

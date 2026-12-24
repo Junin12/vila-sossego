@@ -498,6 +498,16 @@ const I18N = (() => {
     '⏰ Acabou o tempo: hora de votar!': ['⏰ Time’s up: vote now!', '⏰ Se acabó el tiempo: ¡a votar!'],
     'Cronômetro da conversa': ['Discussion timer', 'Cronómetro de la charla'],
     'Tempo da conversa': ['Discussion time', 'Tiempo de la charla'],
+    'Quantos intrusos': ['How many impostors', 'Cuántos intrusos'],
+    '1 intruso': ['1 impostor', '1 intruso'],
+    '2 intrusos': ['2 impostors', '2 intrusos'],
+    'No três, todo mundo aponta para quem acha que é um intruso. Toque nos 2 mais votados: a turma precisa pegar os dois.': ['On three, everyone points at someone they think is an impostor. Tap the 2 most voted: the group must catch both.', 'A la de tres, todos señalan a quien creen que es un intruso. Toca a los 2 más votados: el grupo debe atrapar a los dos.'],
+    'Confirmar os 2 mais votados': ['Confirm the 2 most voted', 'Confirmar los 2 más votados'],
+    'Ainda dá para virar: combinem e digam em voz alta um só palpite da palavra da turma.': ['You can still turn it around: agree on one guess of the group’s word and say it out loud.', 'Todavía se puede: pónganse de acuerdo y digan en voz alta un solo intento de la palabra del grupo.'],
+    'A roda não pegou os dois: os intrusos escaparam.': ['The circle didn’t catch both: the impostors escaped.', 'La ronda no atrapó a los dos: los intrusos escaparon.'],
+    'Deu empate e os intrusos escaparam.': ['It was a tie and the impostors escaped.', 'Hubo empate y los intrusos escaparon.'],
+    'Os dois intrusos foram pegos!': ['Both impostors were caught!', '¡Atraparon a los dos intrusos!'],
+    'Os intrusos venceram!': ['The impostors won!', '¡Los intrusos ganaron!'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
@@ -583,6 +593,7 @@ const I18N = (() => {
     [/^🎉 Passe da Noite \(24h\) · (.+)$/, (m) => `🎉 Party Pass (24h) · ${m[1]}`, (m) => `🎉 Pase de la Noche (24h) · ${m[1]}`],
     [/^(.+) agora é o anfitrião\.$/, (m) => `${m[1]} is the host now.`, (m) => `${m[1]} ahora es el anfitrión.`],
     [/^Sala de (.+) · (\d+) de (\d+) jogadores\.$/, (m) => `${m[1]}’s room · ${m[2]} of ${m[3]} players.`, (m) => `Sala de ${m[1]} · ${m[2]} de ${m[3]} jugadores.`],
+    [/^(.+) são os intrusos!$/, (m) => `${m[1]} are the impostors!`, (m) => `¡${m[1]} son los intrusos!`],
     // modo 1 celular
     [/^Jogadores \((\d+) de (\d+)\)$/, (m) => `Players (${m[1]} of ${m[2]})`, (m) => `Jugadores (${m[1]} de ${m[2]})`],
     [/^Sou (.+)$/, (m) => `I’m ${m[1]}`, (m) => `Soy ${m[1]}`],
