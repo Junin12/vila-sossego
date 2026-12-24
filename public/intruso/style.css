@@ -382,6 +382,7 @@ html.grande body { font-size: 1.12rem; }
 .startbar { position: sticky; bottom: 0; z-index: 5; padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--blue) 70%, transparent); }
 .chip.mais { border-style: dashed; }
+.pausa { align-items: center; text-align: center; box-shadow: 0 6px 0 var(--ink); }
 .maisbtn { margin: 4px 0 0; }
 /* textos de ajuda soltos sobre o fundo azul: o cinza não tinha contraste */
 .screen > .stack > .hint, .screen > section.stack > .hint, .lobby .stack > .hint { color: rgba(255, 255, 255, .9); }

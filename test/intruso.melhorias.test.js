@@ -172,6 +172,23 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual(sala(ps).chat[0].text, '*****, foi ele');
   });
 
+  await test('pausa segura o relógio, as jogadas e os bots; continuar devolve o tempo que faltava', async () => {
+    const ps = await room(3, { clueSecs: 10 }); await comecar(ps);   // 10 s de jogo = 400 ms
+    assert.strictEqual((await ps[1].act('pausar')).s, 400);
+    await sleep(150); await ps[0].act('pausar'); await sleep(20);
+    assert.ok(ps[1].v.pausada); assert.strictEqual(ps[1].v.leftMs, 0);
+    const cur = daVez(ps); assert.strictEqual((await cur.act('clue', { text: 'oi' })).s, 400);
+    await sleep(500); assert.strictEqual(sala(ps).turn, 0, 'relógio parado');
+    await ps[0].act('pausar'); await sleep(20);
+    assert.ok(ps[1].v.leftMs > 100 && ps[1].v.leftMs < 300, 'faltavam ~230 ms: ' + ps[1].v.leftMs);
+    assert.strictEqual((await cur.act('clue', { text: 'oi' })).s, 200);
+    const b = await room(1, { clueSecs: 0 }); await b[0].act('addBot'); await b[0].act('addBot'); await b[0].act('start'); await b[0].act('skip');
+    if (daVez(b) === b[0]) await b[0].act('clue', { text: 'algo' });
+    await b[0].act('pausar'); const t = sala(b).turn; await sleep(300); assert.strictEqual(sala(b).turn, t, 'bot esperou');
+    await b[0].act('pausar'); for (let i = 0; i < 40 && sala(b).turn === t; i++) await sleep(20);
+    assert.ok(sala(b).turn > t, 'bot voltou a jogar');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

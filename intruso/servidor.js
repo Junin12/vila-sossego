@@ -116,7 +116,7 @@ function makeRoom(host) {
     code: newCode(), hostId: host.id, players: [host], phase: 'lobby', category: 'Todas',
     settings: { total: 5, clueSecs: 30, voteSecs: 60, mode: 0, accomplice: 0, familia: 0, draw: 0, teams: 0, branco: 0, elim: 0, nenhum: 0, lista: 0, lang: 'pt' },
     matchRound: 0, customWords: [], kind: 'palavra', brancoId: null, out: [], lastOut: null, voltas: 0, laps: CLUE_LAPS, lapBase: 0, possible: null, botFalou: {},
-    tvs: new Set(), festa: null, prenda: null, next: null, coroaDe: null, botTimers: [], botKey: '', premium: 0, presenteDe: null,
+    tvs: new Set(), festa: null, prenda: null, next: null, coroaDe: null, pausa: null, botTimers: [], botKey: '', premium: 0, presenteDe: null,
     usedWords: new Set(), wordCategory: null, word: null, altWord: null, impostorIds: [], accompliceId: null, roster: [], order: [], turn: 0,
     clues: [], votes: {}, guesses: {}, chat: [], reactions: [], reactSeq: 0, result: null, awards: null,
     deadline: 0, timer: null, armKey: '', turnStart: 0, criadaEm: Date.now(), vistaEm: 0,
@@ -164,6 +164,7 @@ function view(room, pid) {
       bot: !!p.bot, team: p.team == null ? null : p.team,
     })),
   };
+  v.pausada = !!room.pausa;
   v.leftMs = room.deadline ? Math.max(0, room.deadline - Date.now()) : 0;
   if (room.phase === 'lobby' && pid === room.hostId) v.customWords = room.customWords;   // só o anfitrião vê a lista
   if (room.phase === 'final') { v.awards = room.awards; return v; }
@@ -416,7 +417,11 @@ function arm(room) {
   else if (room.phase === 'clues') ms = room.settings.clueSecs * SEC;
   else if (room.phase === 'vote') ms = room.settings.voteSecs * SEC;
   else if (room.phase === 'guess') ms = GUESS_SECS * SEC;
-  if (!ms) return;
+  if (ms) marcar(room, ms);
+}
+
+function marcar(room, ms) {
+  clearTimeout(room.timer);
   const dl = Date.now() + ms;
   room.deadline = dl;
   room.timer = setTimeout(() => {
@@ -436,9 +441,27 @@ function timeout(room) {
   else if (room.phase === 'guess') finish(room, 'caught');
 }
 
+// Pausa: guarda quanto faltava no relógio e segura os bots.
+const FASES_DE_JOGO = ['intro', 'clues', 'vote', 'guess'];
+function pausar(room) {
+  room.pausa = { falta: room.deadline ? Math.max(1, room.deadline - Date.now()) : 0, em: Date.now() };
+  clearTimeout(room.timer);
+  room.deadline = 0;
+  for (const t of room.botTimers) clearTimeout(t);
+  room.botTimers = [];
+  room.botKey = '';
+}
+function continuar(room) {
+  const { falta, em } = room.pausa;
+  room.pausa = null;
+  room.turnStart += Date.now() - em;   // o tempo parado não conta na "dica mais rápida"
+  if (falta) marcar(room, falta);
+}
+
 const volta = (room) => room.lapBase + Math.floor(room.turn / room.order.length) + 1;
 
 function settle(room) {
+  if (room.pausa) return;   // pausada: nada anda até o anfitrião continuar
   advance(room);
   arm(room);
   bots(room);
@@ -618,9 +641,15 @@ function setSetting(room, key, value) {
   room.settings[key] = value;
 }
 
+const NA_PAUSA_NAO = new Set(['skip', 'skipTurn', 'endVote', 'clue', 'vote', 'guess']);
 function act(room, player, body) {
   const isHost = player.id === room.hostId;
+  if (room.pausa && NA_PAUSA_NAO.has(body.type)) fail('A partida está pausada.');
   switch (body.type) {
+    case 'pausar':
+      if (!isHost || !FASES_DE_JOGO.includes(room.phase)) fail('Só o anfitrião pausa, durante a rodada.');
+      if (room.pausa) continuar(room); else pausar(room);
+      break;
     case 'category': {
       if (room.phase !== 'lobby' || !isHost) fail('Só o anfitrião muda a categoria.');
       const c = clean(body.value, 30);

@@ -442,6 +442,12 @@ const I18N = (() => {
     'Escolha outro nome, sem palavrão.': ['Pick another name, no swearing.', 'Elige otro nombre, sin groserías.'],
     'Silenciar alguém': ['Mute someone', 'Silenciar a alguien'],
     'Você deixa de ver as mensagens e reações da pessoa. Só vale neste celular, e ninguém é avisado.': ['You stop seeing that person’s messages and reactions. Only on this phone, and nobody is told.', 'Dejas de ver los mensajes y reacciones de esa persona. Solo en este celular, y nadie se entera.'],
+    '⏸️ Partida pausada': ['⏸️ Match paused', '⏸️ Partida en pausa'],
+    'Continuar': ['Resume', 'Continuar'],
+    'O relógio está parado. O anfitrião continua quando todo mundo estiver pronto.': ['The clock is stopped. The host will resume when everyone is ready.', 'El reloj está parado. El anfitrión sigue cuando todos estén listos.'],
+    'Pausar a partida': ['Pause the match', 'Pausar la partida'],
+    'A partida está pausada.': ['The match is paused.', 'La partida está en pausa.'],
+    'Só o anfitrião pausa, durante a rodada.': ['Only the host can pause, during a round.', 'Solo el anfitrión pausa, durante la ronda.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------

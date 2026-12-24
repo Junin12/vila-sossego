@@ -1076,6 +1076,14 @@ function finalScreen() {
       : h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`));
 }
 
+// Partida pausada: aviso por cima da tela atual (o anfitrião continua por aqui)
+function pausaPanel() {
+  if (!state || !state.pausada) return null;
+  return h('section', { class: 'panel note pausa', role: 'status', 'data-key': 'pausa' }, h('h2', {}, '⏸️ Partida pausada'),
+    isHost() ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'pausar' }, 'Continuar')
+      : h('p', {}, 'O relógio está parado. O anfitrião continua quando todo mundo estiver pronto.'));
+}
+
 const SCREENS = { lobby: lobbyScreen, intro: introScreen, clues: cluesScreen, vote: voteScreen, guess: guessScreen, result: resultScreen, final: finalScreen };
 
 function buildHeader() {
@@ -1088,6 +1096,8 @@ function buildHeader() {
     h('div', { class: 'r' },
       state.matchRound && state.phase !== 'final' ? h('span', { class: 'pill', 'data-key': 'rd' }, `${state.matchRound}/${state.settings.total}`) : null,
       h('button', { 'data-key': 'aa', class: 'iconbtn', type: 'button', 'data-act': 'letra', 'aria-label': grande() ? 'Letra normal' : 'Letra grande' }, 'Aa'),
+      state.pausada === false && isHost() && ['intro', 'clues', 'vote', 'guess'].includes(state.phase)
+        ? h('button', { 'data-key': 'ps', class: 'iconbtn', type: 'button', 'data-act': 'pausar', 'aria-label': 'Pausar a partida' }, '⏸') : null,
       snd,
       h('button', { 'data-key': 'lv', class: 'iconbtn', type: 'button', 'data-act': 'leave', 'aria-label': 'Sair da sala' }, icon('exit'))));
   return t;
@@ -1097,6 +1107,8 @@ function render() {
   morph(document.getElementById('top'), I18N.traduzir(buildHeader()));
   const next = I18N.traduzir(state ? SCREENS[state.phase]()
     : (tab === 'profile' ? profileScreen() : tab === 'rank' ? rankScreen() : tab === 'local' ? localScreen() : homeScreen()));
+  const pausa = pausaPanel();
+  if (pausa) next.prepend(I18N.traduzir(pausa));
   const cur = view.firstElementChild;
   if (!cur || cur.getAttribute('data-screen') !== next.getAttribute('data-screen')) view.replaceChildren(next);
   else { syncAttrs(cur, next); morph(cur, next); }
@@ -1178,6 +1190,7 @@ const ACT = {
   toggleMais: () => { showMais = !showMais; render(); },
   start: () => { Snd.unlock(); act('start'); },
   skip: () => act('skip'),
+  pausar: () => act('pausar'),
   skipTurn: () => act('skipTurn'),
   endVote: () => act('endVote'),
   addBot: () => act('addBot'),
