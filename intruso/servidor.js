@@ -18,7 +18,7 @@ const CLUE_LAPS = 2;       // quantas dicas cada jogador dá por rodada
 const SEC = Number(process.env.SEC_MS) || 1000;           // 1 "segundo" do jogo em ms (testes usam valor menor)
 const GUESS_SECS = 20;
 const TWO_IMPOSTORS_FROM = 7;
-const OPTIONS = { total: [5, 10, 20], clueSecs: [0, 10, 15, 20, 30, 45, 60], voteSecs: [0, 30, 45, 60, 90, 120],   // 0 = sem limite
+const OPTIONS = { total: [3, 5, 10, 20], clueSecs: [0, 10, 15, 20, 30, 45, 60], voteSecs: [0, 30, 45, 60, 90, 120],   // 0 = sem limite
   mode: [0, 1, 2], accomplice: [0, 1],   // mode 1 = palavra parecida, 2 = pergunta diferente; accomplice 1 = cúmplice ligado
   familia: [0, 1], draw: [0, 1], teams: [0, 1],   // Modo Família; dica desenhada; dois times
   branco: [0, 1],   // Sem-Palavra: com palavra parecida, mais um intruso que não recebe palavra nenhuma (a partir de BRANCO_FROM)

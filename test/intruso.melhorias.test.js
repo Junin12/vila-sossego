@@ -259,6 +259,16 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     for (const k of ['b', 'c', 'd']) assert.ok(n[k] > 1650 && n[k] < 2150, k + ': ' + n[k]);
   });
 
+  await test('partida rápida de 3 rodadas', async () => {
+    const ps = await room(3, { total: 3 }); assert.strictEqual(ps[1].v.settings.total, 3);
+    for (let r = 1; r <= 3; r++) {
+      if (r === 1) await toResult(ps);
+      else { await ps[0].act('next'); await ps[0].act('skip'); while (sala(ps).phase === 'clues') await ps[0].act('skipTurn'); await ps[0].act('vote', { target: ps[1].pid }); await ps[0].act('endVote'); if (sala(ps).phase === 'guess') await byId(ps, sala(ps).impostorIds[0]).act('guess', { text: 'zz' }); }
+      assert.strictEqual(sala(ps).result.last, r === 3);
+    }
+    await ps[0].act('next'); assert.strictEqual(sala(ps).phase, 'final');
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

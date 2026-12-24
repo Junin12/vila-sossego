@@ -96,7 +96,7 @@ function locSetup() {
         h('div', { class: 'chips' }, chip('locMimica', 0, Number(!!loc.mimica), '🗣️ Falando'), chip('locMimica', 1, Number(!!loc.mimica), '🤸 Mímica'))),
       h('p', { class: 'hint' }, loc.mimica ? 'Ninguém fala: cada um faz uma mímica que lembre a palavra. O intruso imita sem saber o que é. Risada garantida!' : 'Cada um fala uma palavra que lembre a sua.'),
       h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Tamanho da partida'),
-        h('div', { class: 'chips' }, [5, 10, 20].map((v) => chip('locTotal', v, loc.total, `${v} rodadas`))))),
+        h('div', { class: 'chips' }, [3, 5, 10, 20].map((v) => chip('locTotal', v, loc.total, `${v} rodadas`))))),
     h('button', { class: 'btn primary', type: 'button', 'data-act': 'locStart', disabled: n < 3 },
       n < 3 ? `Faltam ${3 - n} ${3 - n === 1 ? 'jogador' : 'jogadores'}` : 'Começar'));
 }
