@@ -285,6 +285,13 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual(sala(t).category, 'Todas', 'desligou a última');
   });
 
+  await test('sala nova nasce com os ajustes lembrados; valor inválido é ignorado', async () => {
+    const c = await post('/intruso/api/create', { name: 'Ana', ajustes: { total: 10, mode: 1, voteSecs: 7, lang: 'es', xyz: 1, __proto__: { a: 1 } } });
+    const st = SALAS.get(c.code).settings;
+    assert.deepStrictEqual([st.total, st.mode, st.voteSecs, st.lang, st.xyz], [10, 1, 60, 'es', undefined]);
+    assert.strictEqual((await post('/intruso/api/create', { name: 'Ana', ajustes: 'x' })).s, 200);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();

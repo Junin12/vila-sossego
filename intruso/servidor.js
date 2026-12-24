@@ -1076,6 +1076,8 @@ async function handle(req, res, url, sub, readJson) {
     player.pp = validPp(body.pp);
     const room = makeRoom(player);
     if (!room.code) fail('Não foi possível criar a sala.');
+    // ajustes da última sala de quem criou (o celular lembra); valor desconhecido é ignorado
+    if (body.ajustes && typeof body.ajustes === 'object') for (const k of Object.keys(OPTIONS)) if (OPTIONS[k].includes(body.ajustes[k])) room.settings[k] = body.ajustes[k];
     rooms.set(room.code, room);
     return { code: room.code, pid: player.id };
   }

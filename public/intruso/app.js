@@ -272,6 +272,7 @@ function onState(prev, s) {
     if (s.phase === 'result') startReveal(s);
     if (s.phase === 'final') onFinal(s);
   }
+  if (s.hostId === s.you && s.phase === 'lobby' && !s.festa) ls.set('intruso-ajustes', JSON.stringify(s.settings));
   // anfitrião com Passe da Noite / Vila Completa libera os pacotes premium para a sala
   if (s.hostId === s.you && Monet.premiumAte() - (s.premium || 0) > 60000) act('premium', { ate: Monet.premiumAte() });
   // prenda nova: todo mundo vê quem paga
@@ -1229,6 +1230,9 @@ function render() {
   }
 }
 
+// O celular do anfitrião lembra os ajustes da última sala
+const ajustesSalvos = () => { try { return JSON.parse(ls.get('intruso-ajustes')) || {}; } catch { return {}; } };
+
 // ---------- ações (eventos delegados: os elementos não guardam estado antigo) ----------
 async function enter(path, body) {
   const name = document.getElementById('nome').value.trim();
@@ -1241,7 +1245,6 @@ async function enter(path, body) {
     session = { code: r.code, pid: r.pid };
     ls.set('intruso-sessao', JSON.stringify(session));
     connect();
-    if (path === 'api/create' && I18N.lang !== 'pt') act('settings', { key: 'lang', value: I18N.lang });   // palavras no idioma de quem criou
   } catch { /* o aviso já foi mostrado */ }
 }
 
@@ -1280,7 +1283,7 @@ const ACT = {
     if (!Profile.unlocked(prof, i)) { const u = Profile.UNLOCKS.find((x) => x.i === i); toast(`${AVATARS[i].name}: ${u.req} para liberar.`); return; }
     myAvatar = i; pickerOpen = false; ls.set('intruso-avatar', myAvatar); render();
   },
-  create: () => enter('api/create', {}),
+  create: () => enter('api/create', { ajustes: { ...ajustesSalvos(), lang: I18N.lang } }),
   share: shareLink,
   copy: shareLink,
   toggleQR: () => { showQR = !showQR; render(); },
@@ -1444,7 +1447,7 @@ if (session) connect(); else if (convite) olharSala();
     const n = document.getElementById('nome');
     if (!nome) { toast('Digite seu nome e crie a sala; depois toque em "Chamar um bot".', true); if (n) n.focus(); return; }
     if (n) n.value = nome;
-    enter('api/create', {}).then(async () => {
+    enter('api/create', { ajustes: { lang: I18N.lang } }).then(async () => {
       if (!session) return;
       for (let i = 0; i < 3; i++) await act('addBot');
       await act('start');
