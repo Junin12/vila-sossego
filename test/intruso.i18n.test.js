@@ -1,8 +1,8 @@
-// Textos do Intruso sem tradução: procura frases em português no app.js e confere se I18N traduz para inglês e espanhol.
+// Textos do Intruso sem tradução: procura frases em português no app.js, no local.js e no share.js e confere se I18N traduz para inglês e espanhol.
 // Confere em inglês (no espanhol muita palavra fica igual, como "Sala"). Rode: node test/intruso.i18n.test.js. Texto novo sem tradução faz o teste falhar (o jogo mostraria português no EN/ES).
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const raiz = path.join(__dirname, '..', 'public', 'intruso');
-const app = fs.readFileSync(path.join(raiz, 'app.js'), 'utf8');
+const app = ['app.js', 'local.js', 'share.js'].map((f) => fs.readFileSync(path.join(raiz, f), 'utf8')).join('\n');
 // de propósito sem tradução: nomes, idiomas, coisas da Vila (não aparecem fora do português), pedaços que viram frase com variável
 const IGNORAR = new Set(['Intruso', 'English', 'Español', 'Português', 'WhatsApp', 'Content-Type', 'AbortError', 'Cara de Pau', 'Ninguém Dorme',
   '🗳️ Vote!', 'Passaporte da Vila', 'Também sobe jogando Cara de Pau e Ninguém Dorme', 'Também na Vila Sossego', '🎉 Próximo jogo da noite!', '🎉 Próximo jogo da noite',
@@ -25,5 +25,5 @@ for (const lang of ['en']) {
   }
   if (faltam.size) { falhas++; console.log(`FAIL ${lang}: ${faltam.size} texto(s) sem tradução em public/intruso/i18n.js:\n  ` + [...faltam].join('\n  ')); }
 }
-console.log(falhas ? 'Tradução do Intruso: faltam textos' : 'Tradução do Intruso: todos os textos do app.js têm tradução');
+console.log(falhas ? 'Tradução do Intruso: faltam textos' : 'Tradução do Intruso: todos os textos das telas têm tradução');
 process.exit(falhas ? 1 : 0);

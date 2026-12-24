@@ -425,14 +425,15 @@ function timerBar(label) {
 let lastSec = -1;
 setInterval(() => {
   const t = document.querySelector('.tmr');
-  if (!t || !state) return;
+  if (!t) return;
   const end = Number(t.dataset.end), total = Number(t.dataset.total);
   const left = Math.max(0, end - Date.now());
   t.querySelector('i').style.width = (total ? Math.min(100, left / total * 100) : 0) + '%';
   const sec = Math.ceil(left / 1000);
   t.querySelector('b').textContent = sec;
   t.classList.toggle('hot', left <= 5000);
-  if (sec !== lastSec) { lastSec = sec; if (sec <= 3 && sec > 0 && (isMyTurn(state) || state.phase === 'vote')) Snd.low(); }
+  if (sec !== lastSec) { lastSec = sec; if (sec <= 3 && sec > 0 && (!state || isMyTurn(state) || state.phase === 'vote')) Snd.low(); }
+  if (!state && !left && !t.dataset.acabou) { t.dataset.acabou = '1'; locAcabou(); }
 }, 200);
 
 // ---------- peças de tela ----------

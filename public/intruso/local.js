@@ -95,6 +95,8 @@ function locSetup() {
       h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Como dar a dica'),
         h('div', { class: 'chips' }, chip('locMimica', 0, Number(!!loc.mimica), '🗣️ Falando'), chip('locMimica', 1, Number(!!loc.mimica), '🤸 Mímica'))),
       h('p', { class: 'hint' }, loc.mimica ? 'Ninguém fala: cada um faz uma mímica que lembre a palavra. O intruso imita sem saber o que é. Risada garantida!' : 'Cada um fala uma palavra que lembre a sua.'),
+      h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Cronômetro da conversa'),
+        h('div', { class: 'chips' }, LOC_MINS.map((v) => chip('locMins', v, loc.mins || 0, v ? `${v} min` : 'Sem limite')))),
       h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Tamanho da partida'),
         h('div', { class: 'chips' }, [3, 5, 10, 20].map((v) => chip('locTotal', v, loc.total, `${v} rodadas`))))),
     h('button', { class: 'btn primary', type: 'button', 'data-act': 'locStart', disabled: n < 3 },
@@ -124,6 +126,20 @@ function locPass() {
     quitBtn());
 }
 
+// Cronômetro da conversa (opcional): avisa, mas não corta ninguém
+const LOC_MINS = [0, 2, 3, 5];
+function locAcabou() {
+  if (loc.step !== 'talk' || loc.avisou) return;
+  loc.avisou = true; saveLoc();
+  Snd.drum(); toast('⏰ Acabou o tempo: hora de votar!', true);
+}
+function locRelogio() {
+  if (!loc.fim || loc.avisou) return null;
+  const left = Math.max(0, loc.fim - Date.now()), total = loc.mins * 60000;
+  return h('div', { class: 'panel flat', 'data-key': 'relogio' }, h('div', { class: 'tmr', 'data-end': loc.fim, 'data-total': total, role: 'timer', 'aria-label': 'Tempo da conversa' },
+    h('span', { class: 'tbar' }, h('i', { style: `width:${Math.min(100, left / total * 100)}%` })), h('b', {}, Math.ceil(left / 1000))));
+}
+
 function locTalk() {
   const n = loc.names.length, order = loc.names.map((_, k) => (loc.starter + k) % n);
   return locScreen('talk',
@@ -133,6 +149,7 @@ function locTalk() {
         : loc.mimica ? 'Sem falar nada! Cada um faz uma mímica que lembre a sua palavra, nesta ordem, por 2 voltas. Depois conversem e decidam em quem votar.'
           : 'Cada um fala em voz alta uma palavra que lembre a sua, nesta ordem, por 2 voltas. Depois conversem e decidam em quem votar.',
       loc.similar || loc.pergunta ? ' Lembrem: o intruso pode nem saber que é ele.' : null)),
+    locRelogio(),
     h('section', { class: 'panel' }, h('h2', {}, 'Ordem da roda'),
       h('ol', { class: 'rows' }, order.map((k, pos) => h('li', { class: 'row' + (pos === 0 ? ' first' : ''), 'data-key': 'o' + k },
         h('span', { class: 'rank' }, pos + 1), av(k % 12, 40), h('div', { class: 'rname' }, h('span', { class: 'nm' }, loc.names[k] + (pos === 0 ? ' começa' : ''))))))),
@@ -203,9 +220,10 @@ Object.assign(ACT, {
   locMode: (el) => { loc.similar = el.dataset.v === '1'; loc.pergunta = el.dataset.v === '2'; saveLoc(); render(); },
   locMimica: (el) => { loc.mimica = el.dataset.v === '1'; saveLoc(); render(); },
   locTotal: (el) => { loc.total = Number(el.dataset.v); saveLoc(); render(); },
+  locMins: (el) => { loc.mins = Number(el.dataset.v); saveLoc(); render(); },
   locStart: locDo(() => { Snd.unlock(); loc.scores = loc.names.map(() => 0); loc.round = 0; locNewRound(); Snd.pop(); }),
   locPeek: (el) => { loc.peek = true; saveLoc(); Snd.pop(); render(); },
-  locNext: locDo(() => { if (loc.passIdx < loc.names.length - 1) { loc.passIdx++; loc.peek = false; } else { loc.step = 'talk'; Snd.turn(); } }),
+  locNext: locDo(() => { if (loc.passIdx < loc.names.length - 1) { loc.passIdx++; loc.peek = false; } else { loc.step = 'talk'; loc.avisou = false; loc.fim = loc.mins ? Date.now() + loc.mins * 60000 : 0; Snd.turn(); } }),
   locToVote: locDo(() => { loc.step = 'vote'; }),
   locVote: locDo((el) => {
     if (Number(el.dataset.i) !== loc.imp) locFinish('escaped');

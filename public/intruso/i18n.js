@@ -495,6 +495,9 @@ const I18N = (() => {
     '🗳️ Vote!': ['🗳️ Vote!', '🗳️ ¡Vota!'],
     '↩ Desfazer': ['↩ Undo', '↩ Deshacer'],
     'Apagar tudo': ['Clear all', 'Borrar todo'],
+    '⏰ Acabou o tempo: hora de votar!': ['⏰ Time’s up: vote now!', '⏰ Se acabó el tiempo: ¡a votar!'],
+    'Cronômetro da conversa': ['Discussion timer', 'Cronómetro de la charla'],
+    'Tempo da conversa': ['Discussion time', 'Tiempo de la charla'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
