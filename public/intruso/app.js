@@ -601,12 +601,23 @@ function homeScreen() {
     h('form', { class: 'form-row', 'data-form': 'join' }, codeIn, h('button', { class: 'btn', type: 'submit' }, 'Entrar')),
     h('button', { class: 'btn', type: 'button', 'data-act': 'local' }, 'Jogar em 1 celular só'),
     h('p', { class: 'hint light' }, NO_APP ? 'Todo mundo na mesma roda: o celular passa de mão em mão. Funciona sem internet.' : 'Todo mundo na mesma roda: o celular passa de mão em mão.'),
+    comoJogar(),
     appBanner(),
     I18N.lang === 'pt' ? VilaPass.panel() : null,   // a Vila só existe em português
     NO_APP || I18N.lang !== 'pt' ? null : h('a', { class: 'other', href: '../cara-de-pau/' }, h('span', { class: 'oe' }, '🤥'),
       h('span', {}, h('small', {}, 'Também na Vila Sossego'), h('b', {}, 'Cara de Pau')), h('span', { class: 'vp-go' }, '→')),
     NO_APP || I18N.lang !== 'pt' ? null : h('a', { class: 'other', href: '../ninguem-dorme/' }, h('span', { class: 'oe' }, '🌙'),
       h('span', {}, h('small', {}, 'Também na Vila Sossego'), h('b', {}, 'Ninguém Dorme')), h('span', { class: 'vp-go' }, '→')));
+}
+
+function comoJogar() {
+  const passos = ['Todo mundo recebe a mesma palavra secreta. O intruso não recebe: ele só sabe a categoria.',
+    'Na sua vez, dê uma dica de uma palavra. Clara demais, o intruso descobre. Vaga demais, desconfiam de você.',
+    'Depois de 2 voltas, conversem e votem em quem parece perdido.',
+    'Pegaram o intruso? Ele ainda tem uma chance de adivinhar a palavra e vencer.'];
+  return h('details', { class: 'panel flat kicks', 'data-key': 'como' }, h('summary', {}, 'Como jogar'),
+    h('ol', { class: 'hist' }, passos.map((p, i) => h('li', { 'data-key': 'cj' + i }, p))),
+    h('p', { class: 'hint' }, 'Pontos: a turma leva 1 cada quando pega o intruso. O intruso leva 2 quando escapa ou acerta a palavra.'));
 }
 
 // Chegou por um link de convite: só o que precisa para entrar, com a sala já preenchida
@@ -643,6 +654,7 @@ function conviteScreen() {
       pickerOpen ? avatarGrid('homeAvatar', myAvatar, new Set()) : null,
       h('button', { class: 'btn primary', type: 'submit' }, 'Entrar na sala')),
     h('p', { class: 'lead' }, 'Todo mundo recebe a mesma palavra, menos um. Descubra quem está blefando.'),
+    comoJogar(),
     appBanner(),
     h('button', { class: 'btn ghost', type: 'button', 'data-act': 'semConvite' }, 'Não quero entrar, ver a tela inicial'));
 }

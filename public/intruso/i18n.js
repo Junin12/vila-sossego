@@ -484,6 +484,12 @@ const I18N = (() => {
     'Peça um convite novo ou crie a sua sala.': ['Ask for a new invite or create your own room.', 'Pide otra invitación o crea tu sala.'],
     'A sala está cheia.': ['The room is full.', 'La sala está llena.'],
     'A partida já começou: você entra na próxima rodada.': ['The match has started: you’ll join next round.', 'La partida ya empezó: entras en la próxima ronda.'],
+    'Como jogar': ['How to play', 'Cómo jugar'],
+    'Todo mundo recebe a mesma palavra secreta. O intruso não recebe: ele só sabe a categoria.': ['Everyone gets the same secret word. The impostor doesn’t: they only know the category.', 'Todos reciben la misma palabra secreta. El intruso no: solo sabe la categoría.'],
+    'Na sua vez, dê uma dica de uma palavra. Clara demais, o intruso descobre. Vaga demais, desconfiam de você.': ['On your turn, give a one-word clue. Too clear and the impostor figures it out. Too vague and they’ll suspect you.', 'En tu turno, da una pista de una palabra. Muy clara y el intruso la descubre. Muy vaga y sospechan de ti.'],
+    'Depois de 2 voltas, conversem e votem em quem parece perdido.': ['After 2 laps, talk it over and vote for whoever seems lost.', 'Después de 2 vueltas, conversen y voten a quien parezca perdido.'],
+    'Pegaram o intruso? Ele ainda tem uma chance de adivinhar a palavra e vencer.': ['Caught the impostor? They still get one shot at guessing the word to win.', '¿Atraparon al intruso? Todavía tiene una oportunidad de adivinar la palabra y ganar.'],
+    'Pontos: a turma leva 1 cada quando pega o intruso. O intruso leva 2 quando escapa ou acerta a palavra.': ['Points: the group gets 1 each for catching the impostor. The impostor gets 2 for escaping or guessing the word.', 'Puntos: el grupo gana 1 cada uno al atrapar al intruso. El intruso gana 2 si escapa o adivina la palabra.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
