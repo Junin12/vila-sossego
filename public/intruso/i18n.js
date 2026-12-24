@@ -513,6 +513,7 @@ const I18N = (() => {
     'Voltar para a conversa': ['Back to the discussion', 'Volver a la charla'],
     'Esconder e voltar para a conversa': ['Hide and go back to the discussion', 'Ocultar y volver a la charla'],
     'Esqueci minha palavra': ['I forgot my word', 'Olvidé mi palabra'],
+    'Separe por vírgula ou uma por linha: apelidos, piadas internas, coisas do trabalho. Quem escreve conhece as palavras, então vale cada um colocar algumas.': ['Separate with commas or one per line: nicknames, inside jokes, work stuff. Whoever types knows the words, so let everyone add a few.', 'Separa con comas o una por línea: apodos, chistes internos, cosas del trabajo. Quien escribe conoce las palabras, así que conviene que cada uno ponga algunas.'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------

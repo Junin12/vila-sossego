@@ -15,7 +15,17 @@ const rnd = (n) => Math.floor(Math.random() * n);
 let loc = (() => { try { return JSON.parse(ls.get(LOCAL_KEY)); } catch { return null; } })();
 if (!loc || !Array.isArray(loc.names)) loc = { step: 'setup', names: [], cat: 'Todas', similar: false, total: 5, used: [] };
 if (!Array.isArray(loc.imps)) loc.imps = Number.isInteger(loc.imp) ? [loc.imp] : [];   // partida salva por versão antiga (um intruso só)
-if (loc.cat !== 'Todas' && !LW[loc.cat]) loc.cat = 'Todas';
+if (loc.cat !== 'Todas' && loc.cat !== 'Personalizada' && !LW[loc.cat]) loc.cat = 'Todas';
+// Lista da turma: a mesma que fica guardada quando se cria uma lista numa sala
+const LOC_LISTA = 'Personalizada', LOC_LISTA_MIN = 6;
+function locLista() {
+  const vistas = new Set(), lista = [];
+  for (const w of String(ls.get('intruso-lista') || '').split(/[,;\n]/)) {
+    const t = w.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (t && !vistas.has(nz(t))) { vistas.add(nz(t)); lista.push(t); }
+  }
+  return lista.slice(0, 60);
+}
 const saveLoc = () => ls.set(LOCAL_KEY, JSON.stringify(loc));
 
 // Sorteia sem repetir neste aparelho; quando a lista esgota, recomeça só ela.
@@ -29,10 +39,15 @@ function locFresh(key, list) {
 
 function locNewRound() {
   const cats = Object.keys(LW);
+  const minha = loc.cat === LOC_LISTA ? locLista() : null;
   const cat = loc.cat === 'Todas' ? cats[rnd(cats.length)] : loc.cat;
   if (loc.pergunta && LQ.length) {   // pergunta diferente: a turma responde `a`, o intruso responde `b`
     const q = LQ[Number(locFresh('pergunta:' + I18N.lang, LQ.map((_, n) => String(n))))];
     loc.word = q.a; loc.alt = q.b;
+  } else if (minha) {
+    loc.word = locFresh(cat, minha);
+    const outras = minha.filter((w) => w !== loc.word);
+    loc.alt = loc.similar ? outras[rnd(outras.length)] : null;
   } else if (loc.similar) {
     const pair = locFresh('par:' + cat, LP[cat]).split('|'), f = rnd(2);
     loc.word = pair[f]; loc.alt = pair[1 - f];
@@ -85,6 +100,7 @@ const chip = (act, v, cur, label) => h('button', { type: 'button', class: 'chip'
 
 function locSetup() {
   const n = loc.names.length, full = n >= LOCAL_MAX;
+  const usaLista = loc.cat === LOC_LISTA && !loc.pergunta, tem = usaLista ? locLista().length : 0, poucas = usaLista && tem < LOC_LISTA_MIN;
   return locScreen('setup',
     h('button', { class: 'btn ghost back', type: 'button', 'data-act': 'home' }, icon('back'), 'Voltar'),
     h('div', { class: 'hero' }, h('h1', {}, 'Jogar em 1 celular'),
@@ -98,7 +114,13 @@ function locSetup() {
         h('input', { id: 'lnome', maxlength: 14, autocomplete: 'off', placeholder: 'Nome', 'aria-label': 'Nome do jogador' }),
         h('button', { class: 'btn', type: 'submit' }, 'Adicionar'))),
     loc.pergunta ? null : h('section', { class: 'stack' }, h('h2', {}, 'Categoria'),
-      h('div', { class: 'chips' }, ['Todas', ...Object.keys(LW)].map((c) => chip('locCat', c, loc.cat, c)))),
+      h('div', { class: 'chips' }, ['Todas', ...Object.keys(LW), LOC_LISTA].map((c) => chip('locCat', c, loc.cat, c))),
+      usaLista ? h('form', { class: 'panel flat', 'data-form': 'locLista', 'data-key': 'lista' },
+        h('label', { for: 'llista' }, 'Palavras da turma'),
+        h('p', { class: 'hint' }, 'Separe por vírgula ou uma por linha: apelidos, piadas internas, coisas do trabalho. Quem escreve conhece as palavras, então vale cada um colocar algumas.'),
+        h('textarea', { id: 'llista', rows: 4, maxlength: 1600, placeholder: 'Ex.: Churrasco do Zé, Fusca azul, Reunião de segunda' }, ls.get('intruso-lista') || ''),
+        h('p', { class: 'hint' }, tem ? `${tem} ${tem === 1 ? 'palavra salva' : 'palavras salvas'} (mínimo ${LOC_LISTA_MIN}).` : `Nenhuma palavra ainda. Mínimo ${LOC_LISTA_MIN}.`),
+        h('button', { class: 'btn', type: 'submit' }, 'Salvar lista')) : null),
     h('section', { class: 'panel flat' }, h('h2', {}, 'Ajustes'),
       h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Modo de jogo'),
         h('div', { class: 'chips' }, [['Clássico', 0], ['Palavra parecida', 1], ['Pergunta diferente', 2]].map(([l, v]) => chip('locMode', v, modoLocal(), l)))),
@@ -113,8 +135,8 @@ function locSetup() {
         h('div', { class: 'chips' }, LOC_MINS.map((v) => chip('locMins', v, loc.mins || 0, v ? `${v} min` : 'Sem limite')))),
       h('div', { class: 'setrow' }, h('p', { class: 'setlbl' }, 'Tamanho da partida'),
         h('div', { class: 'chips' }, [3, 5, 10, 20].map((v) => chip('locTotal', v, loc.total, `${v} rodadas`))))),
-    h('button', { class: 'btn primary', type: 'button', 'data-act': 'locStart', disabled: n < 3 },
-      n < 3 ? `Faltam ${3 - n} ${3 - n === 1 ? 'jogador' : 'jogadores'}` : 'Começar'));
+    h('button', { class: 'btn primary', type: 'button', 'data-act': 'locStart', disabled: n < 3 || poucas },
+      n >= 3 && poucas ? `Lista precisa de ${LOC_LISTA_MIN} palavras` : n < 3 ? `Faltam ${3 - n} ${3 - n === 1 ? 'jogador' : 'jogadores'}` : 'Começar'));
 }
 
 // O papel secreto de uma pessoa (na passagem do celular e em "Esqueci minha palavra")
@@ -283,6 +305,7 @@ Object.assign(ACT, {
   },
 });
 
+FORM.locLista = (f) => { ls.set('intruso-lista', f.elements.llista.value.trim()); toast('Lista salva.', true); render(); };
 FORM.locAdd = (f) => {
   const inp = f.elements.lnome, name = inp.value.replace(/\s+/g, ' ').trim().slice(0, 14);
   if (!name) { inp.focus(); return; }
