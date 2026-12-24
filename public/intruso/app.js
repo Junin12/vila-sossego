@@ -994,6 +994,7 @@ function resultScreen() {
     votes.length ? h('section', { class: 'panel flat' }, h('h2', {}, 'Votos'),
       votes.map(([voter, target]) => h('div', { class: 'vrow', 'data-key': voter },
         av(P(voter).avatar, 30), h('b', {}, P(voter).name), 'votou em', av(P(target).avatar, 30), h('b', {}, P(target).name)))) : null,
+    dicasDaRodada(),
     gainPanel(roundGain, 'Seu progresso'),
     h('section', { class: 'panel' }, h('h2', {}, 'Placar'), scoreRows(r.delta)),
     isHost()
@@ -1004,6 +1005,15 @@ function resultScreen() {
         coroaPanel(),
         h('button', { class: 'btn primary', type: 'button', 'data-act': 'next' }, r.last ? 'Ver resultado final' : `Próxima rodada (${s.matchRound + 1} de ${s.settings.total})`)]
       : [h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`), reactionBar(), chatPanel(true)]);
+}
+
+// Quem disse o quê: agora que o intruso apareceu, dá para rever as dicas dele
+function dicasDaRodada() {
+  const s = state, quem = [...new Set(s.clues.map((c) => c.pid))];
+  if (!quem.length) return null;
+  return h('details', { class: 'panel flat kicks', 'data-key': 'dicas' }, h('summary', {}, s.pergunta ? 'Rever as respostas' : 'Rever as dicas'),
+    quem.map((id) => h('div', { class: 'vrow' + (s.impostorIds.includes(id) ? ' era' : ''), 'data-key': 'd' + id, 'data-raw': '' }, av(P(id).avatar, 30), h('b', {}, P(id).name + (s.impostorIds.includes(id) ? ' 🕵️' : '')),
+      s.clues.filter((c) => c.pid === id).map((c) => (c.draw ? rabisco(c.draw) : h('span', { class: 'fact' }, c.text))))));
 }
 
 // Entre as rodadas o anfitrião pode tirar quem sumiu ou está atrapalhando

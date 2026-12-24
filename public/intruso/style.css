@@ -382,6 +382,8 @@ html.grande body { font-size: 1.12rem; }
 .startbar { position: sticky; bottom: 0; z-index: 5; padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--blue) 70%, transparent); }
 .chip.mais { border-style: dashed; }
+.kicks .vrow { margin-top: 10px; }
+.vrow.era .fact { background: var(--coral); }
 .falta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; color: #fff; font-weight: 700; }
 .fmini { display: inline-flex; align-items: center; gap: 6px; }
 .falta .btn.small { margin: 0; }

@@ -465,6 +465,8 @@ const I18N = (() => {
     '👉 Estão esperando o seu voto!': ['👉 Everyone is waiting for your vote!', '👉 ¡Están esperando tu voto!'],
     'Já cutucaram agora há pouco.': ['Someone just nudged.', 'Ya avisaron hace poco.'],
     'Só dá para cutucar durante a votação.': ['You can only nudge during the vote.', 'Solo se puede avisar durante la votación.'],
+    'Rever as dicas': ['Review the clues', 'Repasar las pistas'],
+    'Rever as respostas': ['Review the answers', 'Repasar las respuestas'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
