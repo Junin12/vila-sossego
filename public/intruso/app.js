@@ -923,7 +923,7 @@ function cluesScreen() {
       mine ? (perg ? 'Sua vez de responder' : 'Sua vez de dar uma dica') : `Vez de ${P(cur).name}`,
       h('small', {}, laps > 1 ? `Volta ${volta} de ${laps} · ` : s.voltas ? 'Nova volta · ' : null, ipLabel(s.impostorCount)),
       timerBar('Tempo para a dica')),
-    isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(),
+    isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(), pausarBtn(),
       s.voltas || s.clues.some((c) => !['—', '⏰', '⏭'].includes(c.text)) ? null
         : h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'trocarPalavra', 'data-key': 'troca' }, perg ? '🔄 Trocar a pergunta' : '🔄 Trocar a palavra'),
       mine ? null : h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'skipTurn', 'data-key': 'skipTurn' }, `⏭ Pular a vez de ${P(cur).name}`)) : null,
@@ -937,6 +937,7 @@ function cluesScreen() {
         c.draw ? rabisco(c.draw) : h('b', {}, c.text))))) : null);
 }
 
+const pausarBtn = () => (state.pausada === false ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'pausar', 'data-key': 'pausar' }, '⏸ Pausar') : null);
 const maisTempoBtn = () => (deadlineAt ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'maisTempo', 'data-key': 'maisTempo' }, '⏱ Mais 30 s') : null);
 
 function chatPanel(podeFalar) {
@@ -986,7 +987,7 @@ function voteScreen() {
         s.maybeNone ? h('button', { type: 'button', class: 'vcard', 'data-act': 'vote', 'data-id': NINGUEM, 'aria-pressed': String(s.myVote === NINGUEM), 'data-key': NINGUEM },
           h('span', { class: 'tick' }, icon('check')), h('span', { class: 'ninguem', 'aria-hidden': 'true' }, '👻'), h('span', { class: 'nm' }, 'Ninguém'), h('small', {}, 'Não tem intruso!')) : null)),
     faltaVotar(),
-    isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(),
+    isHost() ? h('div', { class: 'acoes', 'data-key': 'acoes' }, maisTempoBtn(), pausarBtn(),
       s.voted.length ? h('button', { class: 'btn ghost small', type: 'button', 'data-act': 'endVote', 'data-key': 'endVote' }, 'Encerrar votação agora') : null) : null,
     reactionBar(),
     chatPanel(!spec),
@@ -1077,12 +1078,12 @@ function resultScreen() {
     gainPanel(roundGain, 'Seu progresso'),
     h('section', { class: 'panel' }, h('h2', {}, 'Placar'), scoreRows(r.delta)),
     isHost()
-      ? [h('button', { class: 'btn', type: 'button', 'data-act': 'toggleTimes', 'aria-expanded': String(showTimes) }, showTimes ? 'Fechar ajuste de tempos' : 'Ajustar tempos da próxima rodada'),
+      ? [h('button', { class: 'btn primary', type: 'button', 'data-act': 'next' }, r.last ? 'Ver resultado final' : `Próxima rodada (${s.matchRound + 1} de ${s.settings.total})`),
+        h('button', { class: 'btn', type: 'button', 'data-act': 'toggleTimes', 'aria-expanded': String(showTimes) }, showTimes ? 'Fechar ajuste de tempos' : 'Ajustar tempos da próxima rodada'),
         showTimes ? h('section', { class: 'panel flat' }, settingsPanel(false)) : null,
         reactionBar(), chatPanel(true),
         kickPanel(),
-        coroaPanel(),
-        h('button', { class: 'btn primary', type: 'button', 'data-act': 'next' }, r.last ? 'Ver resultado final' : `Próxima rodada (${s.matchRound + 1} de ${s.settings.total})`)]
+        coroaPanel()]
       : [h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`), reactionBar(), chatPanel(true)]);
 }
 
@@ -1192,6 +1193,8 @@ function finalScreen() {
         h('span', { class: 'aemoji' }, a.emoji), h('small', {}, a.label), av(a.avatar, 52), h('b', {}, a.name), h('small', {}, a.detail))))) : null,
     timesPanel(s),
     h('section', { class: 'panel' }, h('h2', {}, 'Classificação final'), scoreRows(null)),
+    isHost() ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'rematch' }, 'Nova partida')
+      : h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`),
     historiaPanel(),
     festaPlacar(),
     prendaPanel(),
@@ -1204,9 +1207,7 @@ function finalScreen() {
     h('div', { class: 'two' },
       h('button', { class: 'btn wa', type: 'button', 'data-act': 'whatsapp' }, 'WhatsApp'),
       h('button', { class: 'btn', type: 'button', 'data-act': 'saveCard' }, 'Salvar imagem')),
-    window.Momentos && Momentos.pode() ? h('button', { class: 'btn', type: 'button', 'data-act': 'video' }, '🎬 Vídeo da noite') : null,
-    isHost() ? h('button', { class: 'btn primary', type: 'button', 'data-act': 'rematch' }, 'Nova partida')
-      : h('p', { class: 'sub', style: 'text-align:center' }, `Aguardando ${P(s.hostId).name}`));
+    window.Momentos && Momentos.pode() ? h('button', { class: 'btn', type: 'button', 'data-act': 'video' }, '🎬 Vídeo da noite') : null);
 }
 
 // Partida pausada: aviso por cima da tela atual (o anfitrião continua por aqui)
@@ -1229,8 +1230,6 @@ function buildHeader() {
     h('div', { class: 'r' },
       state.matchRound && state.phase !== 'final' ? h('span', { class: 'pill', 'data-key': 'rd' }, `${state.matchRound}/${state.settings.total}`) : null,
       h('button', { 'data-key': 'aa', class: 'iconbtn', type: 'button', 'data-act': 'letra', 'aria-label': grande() ? 'Letra normal' : 'Letra grande' }, 'Aa'),
-      state.pausada === false && isHost() && ['intro', 'clues', 'vote', 'guess'].includes(state.phase)
-        ? h('button', { 'data-key': 'ps', class: 'iconbtn', type: 'button', 'data-act': 'pausar', 'aria-label': 'Pausar a partida' }, '⏸') : null,
       snd,
       h('button', { 'data-key': 'lv', class: 'iconbtn', type: 'button', 'data-act': 'leave', 'aria-label': 'Sair da sala' }, icon('exit'))));
   return t;

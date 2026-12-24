@@ -14,6 +14,17 @@ let vistos = { log: 0, prenda: 0, fase: '', result: '' };
 const P = (id) => (st && st.players.find((p) => p.id === id)) || { name: 'alguém', avatar: 0 };
 const nome = (id) => P(id).name;
 
+// ---------- personagens ----------
+// O Intruso tem os próprios convidados: a TV mostra os mesmos rostos dos celulares e volta aos da Vila nos outros jogos.
+const DA_VILA = AVATARS.slice();
+let doIntruso = null;
+async function trocarPersonagens() {
+  if (slug === 'intruso' && !doIntruso) {
+    try { doIntruso = new Function(await fetch('../intruso/avatars.js').then((r) => r.text()) + ';return AVATARS;')(); } catch { /* fica com os da Vila */ }
+  }
+  AVATARS.splice(0, AVATARS.length, ...(slug === 'intruso' && doIntruso ? doIntruso : DA_VILA));
+}
+
 // ---------- conexão ----------
 async function conectar(c) {
   erro = '';
@@ -23,6 +34,7 @@ async function conectar(c) {
   try { r = await fetch(`../api/onde?code=${code}`).then((x) => x.json()); } catch { erro = 'Sem conexão com o servidor.'; render(); return; }
   if (!r.slug) { erro = r.error || 'Sala não encontrada.'; render(); return; }
   slug = r.slug;
+  await trocarPersonagens();
   history.replaceState(null, '', `?sala=${code}`);
   setFotoBase(`../${slug}/api/foto?code=${code}`);
   document.body.className = `tvbody j-${slug === 'intruso' ? 'portal' : slug}`;

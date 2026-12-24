@@ -403,3 +403,4 @@ html.grande body { font-size: 1.12rem; }
 /* textos de ajuda soltos sobre o fundo azul: o cinza não tinha contraste */
 .screen > .stack > .hint, .screen > section.stack > .hint, .lobby .stack > .hint { color: rgba(255, 255, 255, .9); }
 .lobby .panel .hint { color: var(--muted); }
+details.panel { display: block; }

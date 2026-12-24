@@ -528,6 +528,7 @@ const I18N = (() => {
     'Complete 10 desafios diários': ['Complete 10 daily challenges', 'Completa 10 desafíos diarios'],
     'Jogue 6 rodadas': ['Play 6 rounds', 'Juega 6 rondas'],
     'Vença 3 rodadas': ['Win 3 rounds', 'Gana 3 rondas'],
+    '⏸ Pausar': ['⏸ Pause', '⏸ Pausar'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
