@@ -117,12 +117,10 @@ function locSetup() {
       n < 3 ? `Faltam ${3 - n} ${3 - n === 1 ? 'jogador' : 'jogadores'}` : 'Começar'));
 }
 
-function locPass() {
-  const i = loc.passIdx, name = loc.names[i], last = i === loc.names.length - 1, imp = loc.imps.includes(i), par = loc.imps.filter((x) => x !== i);
-  const card = !loc.peek
-    ? h('button', { type: 'button', class: 'role hid', 'data-act': 'locPeek' },
-      av(i % 12, 64), h('span', { class: 'big' }, `Sou ${name}`), h('span', { class: 'hint' }, loc.pergunta ? 'Toque para ver sua pergunta. Ninguém mais olhando!' : 'Toque para ver sua palavra. Ninguém mais olhando!'))
-    : loc.pergunta ? h('div', { class: 'role show crew' }, h('span', { class: 'hint' }, 'Sua pergunta'),
+// O papel secreto de uma pessoa (na passagem do celular e em "Esqueci minha palavra")
+function locPapel(i) {
+  const imp = loc.imps.includes(i), par = loc.imps.filter((x) => x !== i);
+  return loc.pergunta ? h('div', { class: 'role show crew' }, h('span', { class: 'hint' }, 'Sua pergunta'),
       h('span', { class: 'big pergunta', 'data-raw': '' }, imp ? loc.alt : loc.word),
       h('span', { class: 'hint' }, 'O intruso recebeu outra pergunta parecida. Pode ser você! Toque para esconder'))
     : h('div', { class: 'role show ' + (imp && !loc.similar ? 'imp' : 'crew') },
@@ -130,6 +128,14 @@ function locPass() {
       imp && !loc.similar ? [h('span', { class: 'big' }, par.length ? 'Você é um dos 2 intrusos' : 'Você é o intruso'), h('span', { class: 'hint' }, par.length ? `Seu parceiro: ${locNomes(par)}` : 'Descubra a palavra sem se entregar')]
         : [h('span', { class: 'hint' }, 'A palavra é'), h('span', { class: 'big', 'data-raw': '' }, imp ? loc.alt : loc.word),
           loc.similar ? h('span', { class: 'hint' }, 'O intruso recebeu uma palavra parecida. Pode ser você!') : null]);
+}
+
+function locPass() {
+  const i = loc.passIdx, name = loc.names[i], last = i === loc.names.length - 1;
+  const card = !loc.peek
+    ? h('button', { type: 'button', class: 'role hid', 'data-act': 'locPeek' },
+      av(i % 12, 64), h('span', { class: 'big' }, `Sou ${name}`), h('span', { class: 'hint' }, loc.pergunta ? 'Toque para ver sua pergunta. Ninguém mais olhando!' : 'Toque para ver sua palavra. Ninguém mais olhando!'))
+    : locPapel(i);
   return locScreen('pass-' + i + (loc.peek ? 'v' : ''),
     h('div', { class: 'hero' }, h('p', { class: 'sub' }, `Rodada ${loc.round} de ${loc.total}`), h('h1', {}, loc.peek ? name : `Passe para ${name}`)),
     h('div', { class: 'strip', role: 'group', 'aria-label': 'Quem já viu' }, loc.names.map((nm, k) =>
@@ -143,7 +149,7 @@ function locPass() {
 // Cronômetro da conversa (opcional): avisa, mas não corta ninguém
 const LOC_MINS = [0, 2, 3, 5];
 function locAcabou() {
-  if (loc.step !== 'talk' || loc.avisou) return;
+  if (!['talk', 'rever'].includes(loc.step) || loc.avisou) return;
   loc.avisou = true; saveLoc();
   Snd.drum(); toast('⏰ Acabou o tempo: hora de votar!', true);
 }
@@ -168,7 +174,19 @@ function locTalk() {
       h('ol', { class: 'rows' }, order.map((k, pos) => h('li', { class: 'row' + (pos === 0 ? ' first' : ''), 'data-key': 'o' + k },
         h('span', { class: 'rank' }, pos + 1), av(k % 12, 40), h('div', { class: 'rname' }, h('span', { class: 'nm' }, loc.names[k] + (pos === 0 ? ' começa' : ''))))))),
     h('button', { class: 'btn primary', type: 'button', 'data-act': 'locToVote' }, 'Ir para a votação'),
+    h('button', { class: 'btn', type: 'button', 'data-act': 'locRever' }, 'Esqueci minha palavra'),
     quitBtn());
+}
+
+// Esqueceu a palavra no meio da rodada: escolhe o nome e vê de novo, em segredo
+function locRever() {
+  const i = loc.reverIdx;
+  if (i == null) return locScreen('rever',
+    h('div', { class: 'hero' }, h('h1', {}, 'Quem esqueceu?'), h('p', { class: 'sub' }, 'Toque no seu nome com o celular na mão. Ninguém mais olhando!')),
+    h('div', { class: 'vgrid' }, loc.names.map((name, k) => h('button', { type: 'button', class: 'vcard', 'data-act': 'locReverVer', 'data-i': k, 'data-key': 'r' + k }, av(k % 12, 64), h('span', { class: 'nm' }, name)))),
+    h('button', { class: 'btn ghost', type: 'button', 'data-act': 'locReverFim' }, 'Voltar para a conversa'));
+  return locScreen('rever-v', h('div', { class: 'hero' }, h('h1', { 'data-raw': '' }, loc.names[i])), locPapel(i),
+    h('button', { class: 'btn primary', type: 'button', 'data-act': 'locReverFim' }, 'Esconder e voltar para a conversa'));
 }
 
 function locVote() {
@@ -228,7 +246,7 @@ function locFinal() {
     h('button', { class: 'btn', type: 'button', 'data-act': 'locEdit' }, 'Trocar jogadores ou categoria'));
 }
 
-const LOCAL_STEPS = { setup: locSetup, pass: locPass, talk: locTalk, vote: locVote, guess: locGuess, result: locResult, final: locFinal };
+const LOCAL_STEPS = { setup: locSetup, pass: locPass, talk: locTalk, rever: locRever, vote: locVote, guess: locGuess, result: locResult, final: locFinal };
 function localScreen() { return (LOCAL_STEPS[loc.step] || locSetup)(); }
 
 const locDo = (fn) => (el) => { fn(el); saveLoc(); window.scrollTo(0, 0); render(); };
@@ -242,6 +260,9 @@ Object.assign(ACT, {
   locStart: locDo(() => { Snd.unlock(); loc.scores = loc.names.map(() => 0); loc.round = 0; locNewRound(); Snd.pop(); }),
   locPeek: (el) => { loc.peek = true; saveLoc(); Snd.pop(); render(); },
   locNext: locDo(() => { if (loc.passIdx < loc.names.length - 1) { loc.passIdx++; loc.peek = false; } else { loc.step = 'talk'; loc.avisou = false; loc.fim = loc.mins ? Date.now() + loc.mins * 60000 : 0; Snd.turn(); } }),
+  locRever: locDo(() => { loc.step = 'rever'; loc.reverIdx = null; }),
+  locReverVer: locDo((el) => { loc.reverIdx = Number(el.dataset.i); }),
+  locReverFim: locDo(() => { loc.step = 'talk'; loc.reverIdx = null; }),
   locToVote: locDo(() => { loc.step = 'vote'; }),
   locVote: locDo((el) => {
     const i = Number(el.dataset.i);

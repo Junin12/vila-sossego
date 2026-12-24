@@ -508,6 +508,11 @@ const I18N = (() => {
     'Deu empate e os intrusos escaparam.': ['It was a tie and the impostors escaped.', 'Hubo empate y los intrusos escaparon.'],
     'Os dois intrusos foram pegos!': ['Both impostors were caught!', '¡Atraparon a los dos intrusos!'],
     'Os intrusos venceram!': ['The impostors won!', '¡Los intrusos ganaron!'],
+    'Quem esqueceu?': ['Who forgot?', '¿Quién se olvidó?'],
+    'Toque no seu nome com o celular na mão. Ninguém mais olhando!': ['Tap your name while holding the phone. Nobody else looking!', 'Toca tu nombre con el celular en la mano. ¡Que nadie más mire!'],
+    'Voltar para a conversa': ['Back to the discussion', 'Volver a la charla'],
+    'Esconder e voltar para a conversa': ['Hide and go back to the discussion', 'Ocultar y volver a la charla'],
+    'Esqueci minha palavra': ['I forgot my word', 'Olvidé mi palabra'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------

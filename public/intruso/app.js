@@ -211,9 +211,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) conf
 // Saiu do jogo ou bloqueou a tela: o papel volta escondido (ninguém vê ao pegar o celular na mesa)
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
-  const aberto = secretShown || (typeof loc !== 'undefined' && loc.peek);
+  const aberto = secretShown || (typeof loc !== 'undefined' && (loc.peek || loc.reverIdx != null));
   secretShown = false;
-  if (typeof loc !== 'undefined' && loc.peek) { loc.peek = false; saveLoc(); }
+  if (typeof loc !== 'undefined' && aberto) { loc.peek = false; loc.reverIdx = null; saveLoc(); }
   if (aberto) render();
 });
 window.addEventListener('online', () => conferirSinal(0));
