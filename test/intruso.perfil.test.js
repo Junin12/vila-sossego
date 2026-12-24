@@ -39,4 +39,10 @@ t('pacote de personagens libera os exclusivos; bônus de XP sobe de nível', () 
   const q = P.blank(); q.xp = 95; const r = P.bonus(q, 30); assert.strictEqual(r.levelUp, 2); assert.strictEqual(q.xp, 125);
   assert.strictEqual(P.merge(P.blank(), p).pack, true);
 });
+t('conquistas longas e desafios novos', () => {
+  const p = P.blank(); p.impWins = 15; p.wordGuesses = 5; p.matches = 19; p.rounds = 199; p.days = 7; p.lastDay = day; p.dailyDone = 10;
+  P.onRound(p, { won: false }, day); P.onMatch(p, { champion: false }, day);
+  for (const id of ['imp15', 'guess5', 'match20', 'r200', 'dias7', 'daily10']) assert.ok(p.ach[id], id);
+  assert.strictEqual(new Set(P.ACH.map((a) => a.id)).size, P.ACH.length); assert.strictEqual(new Set(P.DAILY.map((d) => d.id)).size, P.DAILY.length);
+});
 console.log(n + ' ok');

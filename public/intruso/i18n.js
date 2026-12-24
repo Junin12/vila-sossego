@@ -514,6 +514,20 @@ const I18N = (() => {
     'Esconder e voltar para a conversa': ['Hide and go back to the discussion', 'Ocultar y volver a la charla'],
     'Esqueci minha palavra': ['I forgot my word', 'Olvidé mi palabra'],
     'Separe por vírgula ou uma por linha: apelidos, piadas internas, coisas do trabalho. Quem escreve conhece as palavras, então vale cada um colocar algumas.': ['Separate with commas or one per line: nicknames, inside jokes, work stuff. Whoever types knows the words, so let everyone add a few.', 'Separa con comas o una por línea: apodos, chistes internos, cosas del trabajo. Quien escribe conoce las palabras, así que conviene que cada uno ponga algunas.'],
+    'Agente duplo': ['Double agent', 'Agente doble'],
+    'Vença 15 vezes como intruso': ['Win 15 times as the impostor', 'Gana 15 veces como intruso'],
+    'Leitor de mentes': ['Mind reader', 'Lector de mentes'],
+    'Seja pego, mas acerte a palavra 5 vezes': ['Get caught but guess the word 5 times', 'Te atrapan, pero adivina la palabra 5 veces'],
+    'Da casa': ['Regular', 'De la casa'],
+    'Termine 20 partidas': ['Finish 20 matches', 'Termina 20 partidas'],
+    'Incansável': ['Tireless', 'Incansable'],
+    'Jogue 200 rodadas': ['Play 200 rounds', 'Juega 200 rondas'],
+    'Freguês': ['Loyal customer', 'Cliente fiel'],
+    'Jogue em 7 dias diferentes': ['Play on 7 different days', 'Juega en 7 días diferentes'],
+    'Relógio suíço': ['Clockwork', 'Reloj suizo'],
+    'Complete 10 desafios diários': ['Complete 10 daily challenges', 'Completa 10 desafíos diarios'],
+    'Jogue 6 rodadas': ['Play 6 rounds', 'Juega 6 rondas'],
+    'Vença 3 rodadas': ['Win 3 rounds', 'Gana 3 rondas'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
