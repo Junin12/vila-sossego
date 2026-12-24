@@ -583,24 +583,22 @@ function homeScreen() {
   codeIn.value = (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4);
   const logo = h('span', { class: 'mark', 'data-static': 'mark' });
   logo.innerHTML = MARK;
-  const li = Profile.levelInfo(prof.xp);
   return h('div', { class: 'screen home', 'data-screen': 'home' },
     h('div', { class: 'logo' }, logo, h('h1', {}, 'Intruso')),
     h('p', { class: 'lead' }, 'Todo mundo recebe a mesma palavra, menos um. Descubra quem está blefando.'),
-    h('button', { type: 'button', class: 'panel mini', 'data-act': 'profile', 'aria-label': 'Abrir meu perfil' },
-      av(myAvatar, 52), h('div', { class: 'grow' }, xpBar()), h('span', { class: 'chev' }, icon('user'))),
     h('section', { class: 'panel' },
-      h('h2', {}, 'Escolha seu personagem'),
-      avatarGrid('homeAvatar', myAvatar, new Set()),
-      h('p', { class: 'hint' }, 'Os com cadeado liberam jogando. Toque para ver como.'),
-      h('div', {}, h('label', { for: 'nome' }, 'Seu nome'), nameIn)),
-    dailyCard(),
-    accountRow(),
-    Cloud.enabled ? h('button', { class: 'btn', type: 'button', 'data-act': 'rank' }, 'Ranking global') : null,
+      h('div', { class: 'quem' }, h('button', { type: 'button', class: 'avtroca', 'data-act': 'togglePicker', 'aria-expanded': String(pickerOpen), 'aria-label': 'Trocar meu personagem' }, av(myAvatar, 64), h('span', { class: 'lockbadge' }, icon('edit'))),
+        h('div', { class: 'grow' }, h('label', { for: 'nome' }, 'Seu nome'), nameIn)),
+      pickerOpen ? h('div', { class: 'stack', 'data-key': 'grade' }, avatarGrid('homeAvatar', myAvatar, new Set()), h('p', { class: 'hint' }, 'Os com cadeado liberam jogando. Toque para ver como.')) : null),
     h('button', { class: 'btn primary', type: 'button', 'data-act': 'create' }, 'Criar sala'),
     h('form', { class: 'form-row', 'data-form': 'join' }, codeIn, h('button', { class: 'btn', type: 'submit' }, 'Entrar')),
     h('button', { class: 'btn', type: 'button', 'data-act': 'local' }, 'Jogar em 1 celular só'),
     h('p', { class: 'hint light' }, NO_APP ? 'Todo mundo na mesma roda: o celular passa de mão em mão. Funciona sem internet.' : 'Todo mundo na mesma roda: o celular passa de mão em mão.'),
+    h('button', { type: 'button', class: 'panel mini', 'data-act': 'profile', 'aria-label': 'Abrir meu perfil' },
+      av(myAvatar, 52), h('div', { class: 'grow' }, xpBar()), h('span', { class: 'chev' }, icon('user'))),
+    dailyCard(),
+    accountRow(),
+    Cloud.enabled ? h('button', { class: 'btn', type: 'button', 'data-act': 'rank' }, 'Ranking global') : null,
     comoJogar(),
     appBanner(),
     I18N.lang === 'pt' ? VilaPass.panel() : null,   // a Vila só existe em português
