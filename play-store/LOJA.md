@@ -10,7 +10,7 @@ Dois apps separados na loja (cada um aparece na sua busca), por dentro o mesmo s
 | APK de teste | `android/saida/ninguem-dorme-debug.apk` | `Intruso/android/saida/intruso-debug.apk` |
 
 ## Antes de publicar (checklist)
-1. **Servidor sem dormir**: plano pago do Render (Starter, ~US$ 7/mês) no serviço `vila-sossego`. No grátis, a 1ª abertura leva até 50 s.
+1. **Servidor sem dormir**: o workflow `.github/workflows/acordar.yml` chama o `/healthz` a cada 10 min das 8h à 0h (Brasília), o que mantém o plano grátis acordado no horário de jogo. Para 24 h sem espera, plano pago do Render (Starter, ~US$ 7/mês) e apague esse workflow.
 2. **Banco online** (passaporte, ranking, A Turma): projeto Supabase `vila-sossego` (ref `ypjifpwftiagauejafeg`, São Paulo,
    grátis) já criado com a tabela `vila_kv`. Falta pôr no Render (Environment): `SUPABASE_URL=https://ypjifpwftiagauejafeg.supabase.co`
    e `SUPABASE_SERVICE_KEY` (Supabase → Project Settings → API Keys → chave secreta / service_role). Sem isso, os dados ficam
@@ -25,7 +25,7 @@ Dois apps separados na loja (cada um aparece na sua busca), por dentro o mesmo s
    | `remove_ads` | permanente | R$ 6,90 | só tira os anúncios (já existe no Intruso) |
    | `avatar_pack` | permanente | R$ 4,90 | personagens do Intruso (já existe) |
 5. **Chave de assinatura**: `keystore.properties` em cada pasta `android/` (ver `keystore.properties.example`), subir
-   `versionCode` e gerar o AAB (`./gradlew bundleRelease`, JBR 21, caminho sem acento).
+   `VERSION_CODE` em `android/gradle.properties` e gerar o AAB (`./gradlew bundleRelease`, JBR 21, caminho sem acento).
 6. **Classificação**: público-alvo **13+** (não marcar "para crianças": as regras de família do Google restringem anúncios).
    O Modo Família continua como opção dentro do jogo.
 7. **Segurança dos dados**: coleta nome/apelido e progresso do jogo (opcional, para salvar o passaporte); foto da sala fica só
@@ -66,3 +66,15 @@ Todos recebem a mesma palavra secreta, menos o intruso. Cada um dá uma dica sem
 🏆 Passaporte da Vila: níveis, conquistas, temporada do mês e ranking.
 
 Os convidados entram pelo link ou QR code, sem instalar.
+
+## Ícone da loja
+- `play-store/icone-ninguem-dorme-512.png`: ícone 512×512 que a Play pede na ficha (o app Android só tinha até 192 px). Mesmo desenho da lua do ícone do app.
+
+## Site instalável
+- O site agora tem `manifest.webmanifest`, ícones em `public/comum/icones/` e `public/sw.js` (vila-v1). No celular, o Chrome oferece "Instalar app". **Suba a `VERSAO` do `sw.js` a cada publicação.**
+- O service worker não toca nas partidas, na nuvem, no telão nem no Intruso: tudo isso vai sempre direto ao servidor.
+
+## Imagens prontas para a ficha
+- `play-store/capturas/`: 3 capturas de celular 1080×1920 (JPEG), feitas com dados de exemplo: 1-vila.jpg, 2-ninguem-dorme.jpg, 3-cara-de-pau.jpg.
+- `play-store/destaque-1024x500.png`: imagem de destaque.
+- Capturas e destaque são do Ninguém Dorme (o app Android). Não incluí telas do Intruso.

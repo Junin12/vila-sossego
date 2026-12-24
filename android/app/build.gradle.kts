@@ -16,8 +16,9 @@ android {
         applicationId = "br.com.vilasossego.ninguemdorme"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        // Suba VERSION_CODE em android/gradle.properties a cada envio à loja (a Play recusa número repetido).
+        versionCode = prop("VERSION_CODE", "1").toInt()
+        versionName = prop("VERSION_NAME", "1.0.0")
         buildConfigField("String", "GAME_URL", "\"${prop("GAME_URL", "https://SEU-SERVIDOR.onrender.com/")}\"")
         buildConfigField("String", "INTERSTITIAL_ID", "\"${prop("INTERSTITIAL_ID", "ca-app-pub-3940256099942544/1033173712")}\"")
         buildConfigField("String", "REWARDED_ID", "\"${prop("REWARDED_ID", "ca-app-pub-3940256099942544/5224354917")}\"")

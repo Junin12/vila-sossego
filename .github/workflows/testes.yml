@@ -1,0 +1,19 @@
+# Roda todos os testes (regras, passaporte e partidas inteiras com bots) em cada push e PR.
+# O Render publica sozinho a partir do main; com isto, um erro aparece em vermelho antes do merge.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
