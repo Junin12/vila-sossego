@@ -529,6 +529,15 @@ function botClue(room, p) {
   const lista = todas.filter((w) => !entrega(w, own || '', todas) && !entrega(w, room.word, todas) && !room.clues.some((c) => c.text === w));
   return clean(lista.length ? pick(lista) : 'hmm', 24);
 }
+// Palpite do bot intruso: a palavra que mais combina com as dicas da mesa (1 em 4 vezes chuta qualquer uma, para não ser infalível)
+function botPalpite(room) {
+  const lista = room.possible || listaDaRodada(room);
+  const dicas = new Set(room.clues.filter((c) => !c.draw && !SEM_DICA.has(c.text) && !room.impostorIds.includes(c.pid)).map((c) => forma(c.text)));
+  const nota = (w) => DICAS_BOTS.ligadas(w).filter((d) => dicas.has(forma(d))).length;
+  const top = Math.max(0, ...lista.map(nota));
+  const boas = top && crypto.randomInt(4) ? lista.filter((w) => nota(w) === top) : lista;
+  return pick(boas.length ? boas : ['hmm']);
+}
 function botVote(room, p) {
   if (p.alvo && p.alvoKey === `${room.matchRound}|${room.voltas}`) return p.alvo;   // vota em quem acusou no chat
   const others = vivos(room).filter((id) => id !== p.id);
@@ -666,7 +675,7 @@ function bots(room) {
   } else if (room.phase === 'guess') {
     for (const b of roster.filter((x) => room.impostorIds.includes(x.id))) {
       later(botMs(400, 600), () => botDiz(room, b, fala(falas(room).pego)));
-      later(botMs(2500, 3000), () => act(room, b, { type: 'guess', text: pick(room.possible || listaDaRodada(room)) || 'sei lá' }));
+      later(botMs(2500, 3000), () => act(room, b, { type: 'guess', text: botPalpite(room) }));
     }
   }
 }
@@ -1136,4 +1145,4 @@ function abrir(host, festaId) {
   return { code: room.code, pid: player.id };
 }
 
-module.exports = { handle, rooms, abrir, faxina, sortearPapeis, ligarFesta: (f, n) => { festa = f; nuvem = n || null; } };
+module.exports = { botPalpite, handle, rooms, abrir, faxina, sortearPapeis, ligarFesta: (f, n) => { festa = f; nuvem = n || null; } };

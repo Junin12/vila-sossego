@@ -292,6 +292,13 @@ const test = async (name, fn) => { try { await fn(); console.log('ok  ', name); 
     assert.strictEqual((await post('/intruso/api/create', { name: 'Ana', ajustes: 'x' })).s, 200);
   });
 
+  await test('bot intruso descoberto chuta pela dica da mesa', async () => {
+    const { botPalpite } = require('../intruso/servidor');
+    const r = { possible: null, wordCategory: 'Comidas', settings: { lang: 'pt' }, impostorIds: ['x'], clues: [{ pid: 'a', text: 'cinema' }, { pid: 'b', text: 'Milho' }, { pid: 'x', text: 'gostoso' }] };
+    let certos = 0; for (let i = 0; i < 400; i++) if (botPalpite(r) === 'Pipoca') certos++;
+    assert.ok(certos > 250 && certos < 350, 'acerta ~3 em 4: ' + certos);
+  });
+
   // (novos testes entram acima desta linha)
   server.close(); setTimeout(() => process.exit(fails ? 1 : 0), 50);
 })();
