@@ -867,7 +867,9 @@ function padDesenho() {
   const c = h('canvas', { class: 'pad', width: 300, height: 300, 'data-static': 'pad', 'aria-label': 'Área de desenho' });
   return h('form', { class: 'panel', 'data-form': 'desenho', 'data-key': 'desenho' },
     h('label', {}, 'Rabisque sua dica (sem letras!)'), c,
-    h('div', { class: 'two' }, h('button', { class: 'btn', type: 'button', 'data-act': 'limparPad' }, 'Apagar'),
+    h('div', { class: 'acoes' }, h('button', { class: 'btn small', type: 'button', 'data-act': 'desfazerPad' }, '↩ Desfazer'),
+      h('button', { class: 'btn small', type: 'button', 'data-act': 'limparPad' }, 'Apagar tudo')),
+    h('div', {},
       h('button', { class: 'btn primary', type: 'submit' }, 'Enviar desenho', icon('send'))));
 }
 function ligarPad() {
@@ -879,18 +881,31 @@ function ligarPad() {
   x.lineWidth = 6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#17143F';
   const ponto = (e) => { const r = c.getBoundingClientRect(); return [Math.max(0, Math.min(99, Math.round((e.clientX - r.left) / r.width * 99))), Math.max(0, Math.min(99, Math.round((e.clientY - r.top) / r.height * 99)))]; };
   let des = false;
-  c.addEventListener('pointerdown', (e) => { des = true; c.setPointerCapture(e.pointerId); traco = [ponto(e)]; tracos.push(traco); });
+  c.addEventListener('pointerdown', (e) => { des = true; c.setPointerCapture(e.pointerId); traco = [ponto(e)]; tracos.push(traco); pintar(c); });
   c.addEventListener('pointermove', (e) => {
     if (!des) return;
     const p = ponto(e), u = traco[traco.length - 1];
     if (Math.abs(p[0] - u[0]) + Math.abs(p[1] - u[1]) < 2) return;
     traco.push(p);
-    x.beginPath(); x.moveTo(u[0] / 99 * c.width, u[1] / 99 * c.height); x.lineTo(p[0] / 99 * c.width, p[1] / 99 * c.height); x.stroke();
+    pintar(c);
   });
   const fim = () => { des = false; };
   c.addEventListener('pointerup', fim); c.addEventListener('pointercancel', fim);
 }
-const desenhoTexto = () => tracos.filter((t) => t.length > 1).map((t) => t.map((p) => p.join(',')).join(' ')).join('|').slice(0, 2500);
+function pintar(c) {
+  const x = c.getContext('2d'), em = (v) => v / 99 * c.width;
+  x.clearRect(0, 0, c.width, c.height);
+  for (const t of tracos) { x.beginPath(); x.moveTo(em(t[0][0]), em(t[0][1])); for (const p of t.length > 1 ? t.slice(1) : [t[0]]) x.lineTo(em(p[0]), em(p[1])); x.stroke(); }
+}
+// Vira texto. Toque sem arrastar é um ponto. Desenho comprido demais perde detalhe (um ponto sim, um não) em vez de perder o final.
+const DESENHO_MAX = 2500;
+function desenhoTexto() {
+  let ts = tracos.map((t) => (t.length > 1 ? t : [t[0], t[0]]));
+  const txt = () => ts.map((t) => t.map((p) => p.join(',')).join(' ')).join('|');
+  while (txt().length > DESENHO_MAX && ts.some((t) => t.length > 2)) ts = ts.map((t) => t.filter((_, i) => i % 2 === 0 || i === t.length - 1));
+  while (txt().length > DESENHO_MAX) ts.pop();
+  return txt();
+}
 
 function cluesScreen() {
   const s = state, n = s.order.length, idx = s.turn % n, cur = s.order[idx], mine = isMyTurn(s);
@@ -1343,7 +1358,8 @@ const ACT = {
   // 🌐 idioma das telas (pt → en → es); a sala nova já nasce com as palavras nesse idioma
   idioma: () => { I18N.set(I18N.proximo()); location.reload(); },
   letra: () => { const on = !grande(); document.documentElement.classList.toggle('grande', on); ls.set('vila-letra', on ? '1' : '0'); render(); },
-  limparPad: () => { const c = document.querySelector('canvas.pad'); if (c) { c.getContext('2d').clearRect(0, 0, c.width, c.height); tracos = []; traco = []; } },
+  limparPad: () => { const c = document.querySelector('canvas.pad'); if (c) { tracos = []; traco = []; pintar(c); } },
+  desfazerPad: () => { const c = document.querySelector('canvas.pad'); if (c) { tracos.pop(); traco = []; pintar(c); } },
   ouvir: () => {
     const s = state;
     const idioma = s.settings.lang || 'pt';

@@ -493,6 +493,8 @@ const I18N = (() => {
     'Essa é a sua última lista. Toque em Salvar para usar de novo.': ['This is your last list. Tap Save to use it again.', 'Esta es tu última lista. Toca Guardar para usarla de nuevo.'],
     '🔔 Sua vez!': ['🔔 Your turn!', '🔔 ¡Tu turno!'],
     '🗳️ Vote!': ['🗳️ Vote!', '🗳️ ¡Vota!'],
+    '↩ Desfazer': ['↩ Undo', '↩ Deshacer'],
+    'Apagar tudo': ['Clear all', 'Borrar todo'],
   };
 
   // ---------- textos com partes variáveis: [regex, en(m), es(m)] ----------
